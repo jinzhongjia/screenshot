@@ -41,7 +41,7 @@ export class CaptureService extends EnhancedScreenshotService {
         '--disable-background-networking',
         '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       ],
-      defaultTimeout: 17000,
+      defaultTimeout: 25000,
       keepAliveMillis: 30000,
     });
   }
@@ -107,7 +107,7 @@ export class CaptureService extends EnhancedScreenshotService {
     const timer = setTimeout(() => {
       controller.abort();
       void context.close().catch(() => undefined);
-    }, 23000);
+    }, 35000);
     try {
       const page = await context.newPage();
       this.sessions.set(page, { context, timer, controller });

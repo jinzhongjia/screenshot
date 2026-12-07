@@ -21,5 +21,5 @@ COPY public ./public
 USER bun
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s \
-  CMD wget --quiet --spider http://127.0.0.1:3000/health || exit 1
+  CMD wget --quiet --output-document=/dev/null http://127.0.0.1:3000/health || exit 1
 CMD ["bun", "./src/server/index.ts"]

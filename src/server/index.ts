@@ -304,7 +304,7 @@ const server = Bun.serve({
   hostname,
   development: false,
   maxRequestBodySize: MAX_UPLOAD + 16384,
-  idleTimeout: 45,
+  idleTimeout: 70,
   routes: { '/': homepage },
   async fetch(request) {
     const url = new URL(request.url);

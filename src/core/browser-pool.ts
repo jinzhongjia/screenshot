@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { join } from 'node:path';
 import puppeteer, { type Browser } from 'puppeteer';
 import type {
   BrowserConfig,
@@ -87,11 +89,29 @@ async function closeBrowser(browser: Browser): Promise<void> {
     await Promise.race([
       browser.close(),
       new Promise<void>((resolve) => {
-        timer = setTimeout(() => {
+        timer = setTimeout(async () => {
           const child = browser.process();
-          if (child && child.exitCode === null && child.signalCode === null) child.kill();
-          browser.disconnect();
-          resolve();
+          try {
+            if (child?.pid && typeof child.exitCode !== 'number' && !child.signalCode) {
+              if (process.platform === 'win32' && process.env.SystemRoot) {
+                // Terminate Chromium's renderer tree as well as its parent process.
+                await new Promise<void>((done) => {
+                  execFile(
+                    join(process.env.SystemRoot!, 'System32', 'taskkill.exe'),
+                    ['/PID', String(child.pid), '/T', '/F'],
+                    { timeout: 1500, windowsHide: true },
+                    () => done()
+                  );
+                });
+              }
+              if (typeof child.exitCode !== 'number' && !child.signalCode) child.kill();
+            }
+          } catch (error) {
+            console.error('Failed to terminate browser process:', error);
+          } finally {
+            void browser.disconnect().catch(() => undefined);
+            resolve();
+          }
         }, 2500);
       }),
     ]);
