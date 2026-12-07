@@ -58,6 +58,8 @@ export const copy: Record<string, [string, string]> = {
   defaultTheme: ['Default capture theme', 'Giao diện chụp mặc định'],
   defaultBrand: ['Default brand', 'Thương hiệu mặc định'],
   saveSettings: ['Save settings', 'Lưu cài đặt'],
+  saveCaptureDefaults: ['Save as default', 'Lưu làm mặc định'],
+  captureDefaultsSaved: ['Defaults saved for new captures.', 'Đã lưu cấu hình cho ảnh chụp mới.'],
   brandName: ['Brand name', 'Tên thương hiệu'],
   logoFile: ['Transparent logo', 'Logo nền trong suốt'],
   logoHint: [

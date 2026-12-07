@@ -19,7 +19,9 @@ let settings: Settings = {
   language: 'en',
   appearance: 'system',
   theme: 'light',
+  captureMode: 'auto',
   defaultBrandId: null,
+  defaultEdit: null,
 };
 let brands: Brand[] = [];
 let history: Capture[] = [];
@@ -441,6 +443,25 @@ el('reset').addEventListener('click', () => {
     overlay: brand?.overlay ?? defaults,
   });
 });
+el<HTMLButtonElement>('save-capture-defaults').addEventListener('click', async (event) => {
+  const button = event.currentTarget as HTMLButtonElement;
+  const edit = readEdit();
+  button.disabled = true;
+  try {
+    settings = await json<Settings>('settings', 'PATCH', {
+      captureMode: select('capture-mode').value,
+      theme: select('capture-theme').value,
+      defaultBrandId: edit.brandId,
+      defaultEdit: edit,
+    });
+    renderBrands();
+    notice('captureDefaultsSaved');
+  } catch (error) {
+    notice(failure(error), true);
+  } finally {
+    button.disabled = false;
+  }
+});
 el<HTMLButtonElement>('download').addEventListener('click', async (event) => {
   if (!current) return;
   const id = current.id;
@@ -517,6 +538,7 @@ el('settings-form').addEventListener('submit', async (event) => {
 async function start() {
   try {
     [brands, settings] = await Promise.all([json<Brand[]>('brands'), json<Settings>('settings')]);
+    select('capture-mode').value = settings.captureMode;
     select('capture-theme').value = settings.theme;
   } catch (error) {
     notice(failure(error), true);

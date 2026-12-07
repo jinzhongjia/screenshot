@@ -190,7 +190,14 @@ async function api(request: Request, path: string) {
   if (resource === 'settings' && !id) {
     if (method === 'GET') return json(store.settings());
     if (method === 'PATCH') {
-      const input = await readJson(request, ['language', 'appearance', 'theme', 'defaultBrandId']);
+      const input = await readJson(request, [
+        'language',
+        'appearance',
+        'theme',
+        'captureMode',
+        'defaultBrandId',
+        'defaultEdit',
+      ]);
       const current = store.settings();
       const brand =
         input.defaultBrandId === undefined ? current.defaultBrandId : input.defaultBrandId;
@@ -202,7 +209,14 @@ async function api(request: Request, path: string) {
           language: choice(input.language, ['en', 'vi'] as const, current.language),
           appearance: choice(input.appearance, ['system', ...themes] as const, current.appearance),
           theme: choice(input.theme, themes, current.theme),
+          captureMode: choice(input.captureMode, modes, current.captureMode),
           defaultBrandId: brand,
+          defaultEdit:
+            input.defaultEdit === undefined
+              ? current.defaultEdit
+              : input.defaultEdit === null
+                ? null
+                : { ...edit(input.defaultEdit), brandId: brand },
         })
       );
     }
@@ -233,10 +247,11 @@ async function api(request: Request, path: string) {
     if (!id && method === 'GET') return json(store.captures());
     if (!id && method === 'POST') {
       const input = await readJson(request, ['url', 'mode', 'theme']);
+      const settings = store.settings();
       const result = await captures.take(
         input.url,
-        choice(input.mode, modes, 'auto'),
-        choice(input.theme, themes, store.settings().theme)
+        choice(input.mode, modes, settings.captureMode),
+        choice(input.theme, themes, settings.theme)
       );
       if (result.screenshot.length > MAX_ORIGINAL) throw new CaptureError('page_too_large', 422);
       const { width, height } = await sharp(result.screenshot).metadata();

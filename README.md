@@ -21,7 +21,7 @@ bun run start
 
 1. Open **Brands** and upload a still transparent PNG or WebP logo up to 4 MB. The first brand becomes the default. Use **Set as default** or **Settings** to change it.
 2. Paste a public GitHub repository URL in **Capture**. Auto detect opens the repository and captures its visible README. Choose a light or dark capture theme independently of the app’s appearance.
-3. Adjust the crop ratio, zoom, horizontal and vertical position, or logo placement, size, opacity, and padding. Download as PNG, JPEG, or WebP.
+3. Adjust the crop ratio, zoom, horizontal and vertical position, or logo placement, size, opacity, and padding. Download as PNG, JPEG, or WebP. Use **Save as default** to reuse the current capture mode, theme, brand, and editor options for new captures.
 4. Reopen a capture from **History** to edit or export again. The original is kept and the last exported edit is saved. Saved brands are available after restart.
 
 Other capture modes include repository overview, visible area and full page. If a README is absent, use **Capture overview**. Vietnamese and English are available in **Settings**.
