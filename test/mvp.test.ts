@@ -8,7 +8,23 @@ import { publicAddress, repositoryUrl, targetUrl } from '../src/capture/input';
 import { controlNetwork, resolvePublic } from '../src/capture/network';
 import { cropGeometry, normalizeLogo, renderImage } from '../src/capture/images';
 import { defaultOverlay, edit, formats, ratios } from '../src/capture/schema';
+import { readmeClip } from '../src/capture/service';
 import { CaptureStore } from '../src/capture/store';
+
+test('README captures include both margins within the page edges', () => {
+  expect(readmeClip({ left: 56.5, right: 300.5, top: 12, bottom: 110 }, 400)).toEqual({
+    x: 24,
+    y: 12,
+    width: 285,
+    height: 98,
+  });
+  expect(readmeClip({ left: 8, right: 300, top: 12, bottom: 110 }, 304)).toEqual({
+    x: 0,
+    y: 12,
+    width: 304,
+    height: 98,
+  });
+});
 
 test('public URL policy handles IPv4, IPv6 and GitHub repository normalization', async () => {
   for (const address of [

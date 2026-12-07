@@ -218,6 +218,12 @@ try {
   assert.equal(dark.editor.ratio, '4:3');
   assert.equal(dark.editor.format, 'webp');
   assert.equal(dark.editor.overlay.position, 'top-left');
+  const previewFits = await page.$eval('#preview-image', (image) => {
+    const bounds = image.getBoundingClientRect();
+    const canvas = image.parentElement!.getBoundingClientRect();
+    return bounds.left >= canvas.left && bounds.right <= canvas.right;
+  });
+  assert.ok(previewFits, 'the complete original preview fits on mobile');
   assert.equal(
     dark.editor.brandId,
     light.editor.brandId,
