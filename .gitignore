@@ -67,4 +67,5 @@ api-*.webp
 screenshots/
 example-*.webp
 github-*.png
-google-*.webp
+google-*.webp/.capture-data/
+*.bun-build

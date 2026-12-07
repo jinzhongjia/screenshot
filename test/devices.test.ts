@@ -133,6 +133,7 @@ describe('Device Presets', () => {
 
       desktopDevices.forEach((deviceName) => {
         const device = DEVICE_PRESETS[deviceName];
+        if (!device) throw new Error('Missing desktop device preset: ' + deviceName);
         expect(device.viewport.isMobile).toBe(false);
         expect(device.viewport.hasTouch).toBe(false);
         expect(device.viewport.isLandscape).toBe(true);

@@ -1,0 +1,12 @@
+.git
+.cache
+.capture-data
+node_modules
+dist
+out
+screenshots
+.env
+*.png
+*.jpeg
+*.jpg
+*.webp

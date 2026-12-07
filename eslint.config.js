@@ -11,6 +11,8 @@ export default tseslint.config(
       'out/**',
       'build/**',
       '.bun/**',
+      '.cache/**',
+      '.capture-data/**',
       'coverage/**',
       '*.min.js',
       'eslint.config.js',

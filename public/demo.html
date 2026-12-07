@@ -1,1358 +1,285 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>网页截图服务</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-      background: #f5f7fa;
-      min-height: 100vh;
-      padding: 40px 20px;
-      color: #2c3e50;
-    }
-
-    .container {
-      max-width: 900px;
-      margin: 0 auto;
-    }
-
-    .header {
-      text-align: center;
-      margin-bottom: 40px;
-    }
-
-    .header h1 {
-      font-size: 36px;
-      color: #1a1a1a;
-      font-weight: 300;
-      letter-spacing: -1px;
-      margin-bottom: 10px;
-    }
-
-    .header p {
-      color: #718096;
-      font-size: 16px;
-    }
-
-    .card {
-      background: white;
-      border-radius: 12px;
-      padding: 40px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-    }
-
-    .form-group {
-      margin-bottom: 24px;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 8px;
-      color: #4a5568;
-      font-size: 14px;
-      font-weight: 500;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    input[type="text"],
-    input[type="number"],
-    select {
-      width: 100%;
-      padding: 12px 16px;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      font-size: 15px;
-       transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
-      background: #fcfcfc;
-    }
-
-    input:hover,
-    select:hover {
-      border-color: #cbd5e0;
-      background: white;
-    }
-
-    input:focus,
-    select:focus {
-      outline: none;
-      border-color: #4a5568;
-      background: white;
-      box-shadow: 0 0 0 3px rgba(74, 85, 104, 0.1);
-    }
-
-    select {
-      cursor: pointer;
-      appearance: none;
-      background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2714%27%20height%3D%278%27%20viewBox%3D%270%200%2014%208%27%20fill%3D%27none%27%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%3E%3Cpath%20d%3D%27M1%201L7%207L13%201%27%20stroke%3D%27%234a5568%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27/%3E%3C/svg%3E');
-      background-repeat: no-repeat;
-      background-size: 14px 8px;
-      background-position: right 12px center;
-      padding-right: 36px;
-    }
-
-    /* Custom Device Selector Styles */
-    .custom-select-wrapper {
-      position: relative;
-      width: 100%;
-    }
-
-    .custom-select-trigger {
-      width: 100%;
-      padding: 12px 16px;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      font-size: 15px;
-      transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
-      background: #fcfcfc;
-      cursor: pointer;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      user-select: none;
-    }
-
-    .custom-select-trigger:hover {
-      border-color: #cbd5e0;
-      background: white;
-    }
-
-    .custom-select-trigger.active {
-      border-color: #4a5568;
-      background: white;
-      box-shadow: 0 0 0 3px rgba(74, 85, 104, 0.1);
-    }
-
-    .custom-select-arrow {
-      width: 14px;
-      height: 14px;
-      transition: transform 0.2s;
-      flex-shrink: 0;
-      margin-left: 8px;
-    }
-
-    .custom-select-trigger.active .custom-select-arrow {
-      transform: rotate(180deg);
-    }
-
-    .custom-select-dropdown {
-      position: absolute;
-      top: calc(100% + 4px);
-      left: 0;
-      right: 0;
-      background: white;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-      z-index: 1000;
-      max-height: 0;
-      overflow: hidden;
-      opacity: 0;
-      transition: max-height 0.3s ease, opacity 0.2s ease;
-    }
-
-    .custom-select-dropdown.active {
-      max-height: 400px;
-      opacity: 1;
-      overflow-y: auto;
-    }
-
-    .custom-select-search {
-      position: sticky;
-      top: 0;
-      background: white;
-      padding: 12px;
-      border-bottom: 1px solid #e2e8f0;
-      z-index: 1;
-    }
-
-    .custom-select-search input {
-      width: 100%;
-      padding: 8px 12px;
-      border: 1px solid #e2e8f0;
-      border-radius: 4px;
-      font-size: 14px;
-      margin: 0;
-    }
-
-    .custom-select-search input:focus {
-      outline: none;
-      border-color: #4a5568;
-      box-shadow: 0 0 0 2px rgba(74, 85, 104, 0.1);
-    }
-
-    .custom-select-options {
-      padding: 8px 0;
-    }
-
-    .custom-select-group {
-      margin-bottom: 4px;
-    }
-
-    .custom-select-group-label {
-      padding: 8px 16px 4px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #718096;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .custom-select-option {
-      padding: 10px 16px;
-      cursor: pointer;
-      transition: background-color 0.15s;
-      font-size: 14px;
-      color: #2c3e50;
-    }
-
-    .custom-select-option:hover {
-      background-color: #f7fafc;
-    }
-
-    .custom-select-option.selected {
-      background-color: #edf2f7;
-      color: #1a1a1a;
-      font-weight: 500;
-    }
-
-    .custom-select-option.hidden {
-      display: none;
-    }
-
-    .custom-select-no-results {
-      padding: 16px;
-      text-align: center;
-      color: #718096;
-      font-size: 14px;
-    }
-
-    /* Custom scrollbar for dropdown */
-    .custom-select-dropdown::-webkit-scrollbar {
-      width: 8px;
-    }
-
-    .custom-select-dropdown::-webkit-scrollbar-track {
-      background: #f7fafc;
-      border-radius: 4px;
-    }
-
-    .custom-select-dropdown::-webkit-scrollbar-thumb {
-      background: #cbd5e0;
-      border-radius: 4px;
-    }
-
-    .custom-select-dropdown::-webkit-scrollbar-thumb:hover {
-      background: #a0aec0;
-    }
-
-    .row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px;
-    }
-
-    .checkbox-group {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      cursor: pointer;
-    }
-
-    .checkbox-label {
-      color: #4a5568;
-      font-size: 15px;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    /* Quality Slider Styles */
-    .quality-control {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .quality-slider {
-      flex: 1;
-      -webkit-appearance: none;
-      appearance: none;
-      height: 6px;
-      border-radius: 3px;
-      background: #e2e8f0;
-      outline: none;
-      cursor: pointer;
-    }
-
-    .quality-slider::-webkit-slider-runnable-track {
-      width: 100%;
-      height: 6px;
-      background: #e2e8f0;
-      border-radius: 3px;
-    }
-
-    .quality-slider::-moz-range-track {
-      width: 100%;
-      height: 6px;
-      background: #e2e8f0;
-      border-radius: 3px;
-      border: none;
-    }
-
-    .quality-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: #1a1a1a;
-      cursor: pointer;
-      transition: all 0.2s;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-      margin-top: -7px;
-    }
-
-    .quality-slider::-webkit-slider-thumb:hover {
-      transform: scale(1.15);
-      box-shadow: 0 3px 8px rgba(0,0,0,0.3);
-    }
-
-    .quality-slider::-webkit-slider-thumb:active {
-      transform: scale(1.05);
-    }
-
-    .quality-slider::-moz-range-thumb {
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: #1a1a1a;
-      cursor: pointer;
-      border: none;
-      transition: all 0.2s;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-    }
-
-    .quality-slider::-moz-range-thumb:hover {
-      transform: scale(1.15);
-      box-shadow: 0 3px 8px rgba(0,0,0,0.3);
-    }
-
-    .quality-slider::-moz-range-thumb:active {
-      transform: scale(1.05);
-    }
-
-    .quality-slider::-moz-range-progress {
-      background: #4a5568;
-      height: 6px;
-      border-radius: 3px;
-    }
-
-    .quality-value {
-      min-width: 50px;
-      text-align: right;
-      font-weight: 500;
-      color: #1a1a1a;
-      font-size: 15px;
-    }
-
-    .quality-info {
-      font-size: 13px;
-      color: #718096;
-      margin-top: 8px;
-    }
-
-    /* Format Selection Styles */
-    .format-options {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-    }
-
-    .format-option {
-      position: relative;
-    }
-
-    .format-option input[type="radio"] {
-      position: absolute;
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
-
-    .format-option label {
-      display: block;
-      padding: 12px 16px;
-      border: 2px solid #e2e8f0;
-      border-radius: 6px;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.2s;
-      background: white;
-      font-weight: 500;
-      text-transform: uppercase;
-      font-size: 14px;
-      letter-spacing: 0.5px;
-      margin: 0;
-    }
-
-    .format-option label:hover {
-      border-color: #cbd5e0;
-      background: #f7fafc;
-    }
-
-    .format-option input[type="radio"]:checked + label {
-      border-color: #1a1a1a;
-      background: #1a1a1a;
-      color: white;
-    }
-
-    .format-info {
-      font-size: 12px;
-      color: #718096;
-      margin-top: 4px;
-      display: block;
-    }
-
-    @media (max-width: 640px) {
-      .format-options {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    button {
-      background: #1a1a1a;
-      color: white;
-      border: none;
-      padding: 14px 32px;
-      border-radius: 6px;
-      font-size: 15px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s;
-      width: 100%;
-      letter-spacing: 0.5px;
-    }
-
-    button:hover:not(:disabled) {
-      background: #2d2d2d;
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    }
-
-    button:active:not(:disabled) {
-      transform: translateY(0);
-    }
-
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .result {
-      margin-top: 40px;
-      padding-top: 40px;
-      border-top: 1px solid #e2e8f0;
-    }
-
-    .result-info {
-      background: #f7fafc;
-      padding: 24px;
-      border-radius: 8px;
-      margin-bottom: 24px;
-      border: 1px solid #e2e8f0;
-    }
-
-    .result-info h3 {
-      color: #1a1a1a;
-      margin-bottom: 12px;
-      font-size: 18px;
-      font-weight: 500;
-    }
-
-    .result-info p {
-      color: #718096;
-      margin-bottom: 8px;
-      font-size: 14px;
-    }
-
-    .result-info strong {
-      color: #4a5568;
-    }
-
-    .screenshot-preview {
-      text-align: center;
-    }
-
-    .screenshot-preview img {
-      max-width: 100%;
-      border-radius: 8px;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-      border: 1px solid #e2e8f0;
-    }
-
-    .download-btn {
-      margin-top: 20px;
-      background: #48bb78;
-    }
-
-    .download-btn:hover {
-      background: #38a169;
-    }
-
-    .error {
-      background: #fef2f2;
-      border: 1px solid #fecaca;
-      padding: 16px;
-      border-radius: 8px;
-      color: #991b1b;
-    }
-
-    .loading {
-      text-align: center;
-      padding: 40px;
-    }
-
-    .spinner {
-      border: 3px solid #e2e8f0;
-      border-top: 3px solid #1a1a1a;
-      border-radius: 50%;
-      width: 40px;
-      height: 40px;
-      animation: spin 0.8s linear infinite;
-      margin: 0 auto 16px;
-    }
-
-    @keyframes spin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
-    }
-
-    .examples {
-      margin-top: 24px;
-      padding-top: 24px;
-      border-top: 1px solid #e2e8f0;
-    }
-
-    .footer {
-      margin-top: 48px;
-      text-align: center;
-      font-size: 14px;
-      color: #718096;
-    }
-
-    .footer a {
-      color: #2b6cb0;
-      text-decoration: none;
-      font-weight: 500;
-    }
-
-    .footer a:hover {
-      text-decoration: underline;
-    }
-
-    /* Language Toggle Styles */
-    .language-toggle {
-      position: absolute;
-      top: 20px;
-      right: 20px;
-      display: flex;
-      gap: 8px;
-      background: white;
-      border-radius: 8px;
-      padding: 4px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-    }
-
-    .language-toggle button {
-      padding: 6px 12px;
-      font-size: 13px;
-      font-weight: 500;
-      background: transparent;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: all 0.2s;
-      color: #718096;
-      width: auto;
-    }
-
-    .language-toggle button:hover {
-      background: #f7fafc;
-      color: #2c3e50;
-      transform: none;
-      box-shadow: none;
-    }
-
-    .language-toggle button.active {
-      background: #1a1a1a;
-      color: white;
-    }
-
-    .container {
-      position: relative;
-    }
-
-    .examples-label {
-      font-size: 13px;
-      color: #718096;
-      margin-bottom: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .example-link {
-      display: inline-block;
-      margin: 4px;
-      padding: 8px 14px;
-      background: white;
-      color: #4a5568;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      text-decoration: none;
-      font-size: 14px;
-      transition: all 0.2s;
-    }
-
-    .example-link:hover {
-      background: #f7fafc;
-      border-color: #cbd5e0;
-      color: #1a1a1a;
-    }
-
-    @media (max-width: 640px) {
-      .row {
-        grid-template-columns: 1fr;
-      }
-
-      .card {
-        padding: 24px;
-      }
-
-      .header h1 {
-        font-size: 28px;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="language-toggle">
-      <button id="langEn" data-lang="en">English</button>
-      <button id="langZh" data-lang="zh" class="active">中文</button>
-    </div>
-
-    <div class="header">
-      <h1 data-i18n="title">网页截图服务</h1>
-      <p data-i18n="subtitle">高性能的网页截图 API，基于 Bun 和 Puppeteer 构建</p>
-    </div>
-
-    <div class="card">
-      <form id="screenshotForm">
-        <div class="form-group">
-          <label for="url" data-i18n="label.url">网址</label>
-          <input
-            type="text"
-            id="url"
-            name="url"
-            placeholder="https://example.com"
-            data-i18n-placeholder="placeholder.url"
-            required
+<!doctype html>
+<html lang="en" data-appearance="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'"
+    />
+    <title>LonoUp Capture</title>
+    <link rel="stylesheet" href="./capture.css" />
+    <script type="module" src="./capture.ts"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="top-inner">
+        <a class="wordmark" href="/" aria-label="LonoUp Capture"
+          ><span class="mark" aria-hidden="true"><i></i></span><span>LonoUp <b>Capture</b></span></a
+        >
+        <nav aria-label="Workspace">
+          <button type="button" data-view="capture" aria-current="page">
+            <span aria-hidden="true">◎</span><span data-t="capture">Capture</span>
+          </button>
+          <button type="button" data-view="brands">
+            <span aria-hidden="true">◇</span><span data-t="brands">Brands</span>
+          </button>
+          <button type="button" data-view="history">
+            <span aria-hidden="true">◷</span><span data-t="history">History</span>
+          </button>
+          <button type="button" data-view="settings">
+            <span aria-hidden="true">⚙</span><span data-t="settings">Settings</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+      <section id="capture" class="view" aria-labelledby="capture-title">
+        <header class="section-heading">
+          <h1 id="capture-title" data-t="workspace">Capture workspace</h1>
+          <p data-t="workspaceIntro">
+            Turn a GitHub README or public webpage into a branded image.
+          </p>
+        </header>
+        <form id="capture-form" class="card capture-form">
+          <label class="url-field"
+            ><span data-t="source">Source URL</span
+            ><input
+              id="source-url"
+              type="url"
+              required
+              maxlength="2048"
+              placeholder="https://github.com/owner/repository"
+          /></label>
+          <label
+            ><span data-t="captureMode">Capture mode</span
+            ><select id="capture-mode">
+              <option value="auto" data-t="auto">Auto detect</option>
+              <option value="readme" data-t="readme">GitHub README</option>
+              <option value="overview" data-t="overview">Repository overview</option>
+              <option value="viewport" data-t="viewport">Viewport</option>
+              <option value="full" data-t="full">Full page</option>
+            </select></label
           >
+          <label
+            ><span data-t="captureTheme">Capture theme</span
+            ><select id="capture-theme">
+              <option value="light" data-t="light">Light</option>
+              <option value="dark" data-t="dark">Dark</option>
+            </select></label
+          >
+          <button type="submit" class="primary" id="capture-button">
+            <span id="capture-icon" aria-hidden="true">◎</span><span data-t="capture">Capture</span>
+          </button>
+        </form>
+        <div id="fallback" class="fallback" hidden>
+          <span data-t="readme_missing">No visible README was found.</span
+          ><button id="overview-button" type="button" data-t="tryOverview">Capture overview</button>
         </div>
-
-        <div class="form-group">
-          <label for="device" data-i18n="label.device">设备模拟</label>
-          <div class="custom-select-wrapper" id="deviceSelectWrapper">
-            <div class="custom-select-trigger" id="deviceSelectTrigger">
-              <span id="deviceSelectText">加载设备列表中...</span>
-              <svg class="custom-select-arrow" viewBox="0 0 14 8" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 1L7 7L13 1" stroke="#4a5568" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </div>
-            <div class="custom-select-dropdown" id="deviceSelectDropdown">
-              <div class="custom-select-search">
-                <input type="text" id="deviceSearchInput" placeholder="搜索设备..." data-i18n-placeholder="placeholder.search" autocomplete="off">
+        <div class="editor">
+          <section class="card preview" aria-labelledby="preview-title">
+            <header class="card-header">
+              <h2 id="preview-title" data-t="preview">Preview</h2>
+              <span id="dimensions" class="dimensions"></span>
+            </header>
+            <div class="canvas" id="canvas" aria-busy="false">
+              <div class="empty" id="empty-preview">
+                <span class="empty-icon" aria-hidden="true">◎</span>
+                <h3 data-t="noCapture">Your capture appears here</h3>
+                <p data-t="noCaptureHint">Paste a URL above to get started.</p>
               </div>
-              <div class="custom-select-options" id="deviceSelectOptions">
-                <!-- Options will be populated dynamically -->
+              <img id="preview-image" alt="" hidden />
+            </div>
+            <footer id="preview-caption" class="preview-caption" hidden>
+              <strong id="preview-name"></strong><span id="preview-mode"></span>
+            </footer>
+          </section>
+          <section class="card inspector" aria-labelledby="editor-title">
+            <header class="card-header">
+              <h2 id="editor-title" data-t="edit">Image editor</h2>
+              <button type="button" id="reset" class="quiet" data-t="reset" disabled>Reset</button>
+            </header>
+            <fieldset id="editor-controls" disabled>
+              <div class="control-group">
+                <label
+                  ><span data-t="ratio">Aspect ratio</span
+                  ><select id="ratio">
+                    <option value="original" data-t="original">Original</option>
+                    <option>1:1</option>
+                    <option>4:3</option>
+                    <option>4:5</option>
+                    <option>16:9</option>
+                    <option>9:16</option>
+                  </select></label
+                >
+                <label class="slider"
+                  ><span data-t="zoom">Crop zoom</span><output id="zoom-value"></output
+                  ><input id="zoom" type="range" min="1" max="4" step=".05" value="1"
+                /></label>
+                <div class="split">
+                  <label class="slider"
+                    ><span data-t="horizontal">Horizontal</span
+                    ><input id="crop-x" type="range" min="0" max="1" step=".01" value=".5"
+                  /></label>
+                  <label class="slider"
+                    ><span data-t="vertical">Vertical</span
+                    ><input id="crop-y" type="range" min="0" max="1" step=".01" value=".5"
+                  /></label>
+                </div>
               </div>
-            </div>
-          </div>
-          <input type="hidden" id="device" name="device" value="">
+              <div class="control-group">
+                <label
+                  ><span data-t="brand">Brand preset</span
+                  ><select id="editor-brand">
+                    <option value="" data-t="none">None</option>
+                  </select></label
+                >
+                <div id="overlay-controls" class="overlay-controls" hidden>
+                  <label
+                    ><span data-t="position">Logo position</span
+                    ><select id="logo-position"></select
+                  ></label>
+                  <label class="slider"
+                    ><span data-t="size">Logo size</span><output id="logo-size-value"></output
+                    ><input id="logo-size" type="range" min=".05" max=".6" step=".01" value=".18"
+                  /></label>
+                  <label class="slider"
+                    ><span data-t="opacity">Opacity</span><output id="logo-opacity-value"></output
+                    ><input id="logo-opacity" type="range" min="0" max="1" step=".01" value="1"
+                  /></label>
+                  <label class="slider"
+                    ><span data-t="padding">Padding</span><output id="logo-padding-value"></output
+                    ><input id="logo-padding" type="range" min="0" max=".2" step=".01" value=".04"
+                  /></label>
+                </div>
+              </div>
+              <div class="control-group export">
+                <label
+                  ><span data-t="format">Export format</span
+                  ><select id="format">
+                    <option value="png">PNG</option>
+                    <option value="jpeg">JPEG</option>
+                    <option value="webp">WebP</option>
+                  </select></label
+                >
+                <button class="primary" id="download" type="button">
+                  <span aria-hidden="true">↓</span><span data-t="download">Download image</span>
+                </button>
+              </div>
+            </fieldset>
+          </section>
         </div>
-
-        <div class="row" id="customSizeRow">
-          <div class="form-group">
-            <label for="width" data-i18n="label.width">宽度</label>
-            <input
-              type="number"
-              id="width"
-              name="width"
-              value="1920"
-              min="320"
-              max="3840"
-              placeholder="像素"
-              data-i18n-placeholder="placeholder.pixels"
-            >
+      </section>
+      <section id="brands" class="view" hidden aria-labelledby="brands-title">
+        <header class="section-heading section-action">
+          <div>
+            <h1 id="brands-title" data-t="brandManager">Brand Manager</h1>
+            <p data-t="brandIntro">Save a transparent logo once and reuse it on future captures.</p>
           </div>
-
-          <div class="form-group">
-            <label for="height" data-i18n="label.height">高度</label>
-            <input
-              type="number"
-              id="height"
-              name="height"
-              value="1080"
-              min="240"
-              max="2160"
-              placeholder="像素"
-              data-i18n-placeholder="placeholder.pixels"
-            >
+          <button class="primary" id="new-brand" type="button">
+            <span aria-hidden="true">+</span><span data-t="newBrand">New brand</span>
+          </button>
+        </header>
+        <div class="items" id="brand-list"></div>
+      </section>
+      <section id="history" class="view" hidden aria-labelledby="history-title">
+        <header class="section-heading">
+          <h1 id="history-title" data-t="captureHistory">Capture History</h1>
+          <p data-t="historyIntro">Open a saved original to edit or export it again.</p>
+        </header>
+        <div class="items" id="history-list"></div>
+      </section>
+      <section id="settings" class="view" hidden aria-labelledby="settings-title">
+        <header class="section-heading">
+          <h1 id="settings-title" data-t="settings">Settings</h1>
+          <p data-t="settingsIntro">
+            Choose your language, appearance, and defaults for new captures.
+          </p>
+        </header>
+        <form class="card settings-form" id="settings-form">
+          <label
+            ><span data-t="language">Language</span
+            ><select id="language">
+              <option value="en">English</option>
+              <option value="vi">Tiếng Việt</option>
+            </select></label
+          >
+          <label
+            ><span data-t="appearance">App appearance</span
+            ><select id="appearance">
+              <option value="system" data-t="system">Use system</option>
+              <option value="light" data-t="light">Light</option>
+              <option value="dark" data-t="dark">Dark</option>
+            </select></label
+          >
+          <label
+            ><span data-t="defaultTheme">Default capture theme</span
+            ><select id="default-theme">
+              <option value="light" data-t="light">Light</option>
+              <option value="dark" data-t="dark">Dark</option>
+            </select></label
+          >
+          <label
+            ><span data-t="defaultBrand">Default brand</span
+            ><select id="default-brand"></select
+          ></label>
+          <button class="primary" type="submit" data-t="saveSettings">Save settings</button>
+        </form>
+      </section>
+    </main>
+    <dialog id="brand-dialog" aria-labelledby="brand-dialog-title">
+      <form id="brand-form">
+        <h2 id="brand-dialog-title" data-t="newBrand">New brand</h2>
+        <label
+          ><span data-t="brandName">Brand name</span><input id="brand-name" required maxlength="80"
+        /></label>
+        <label
+          ><span data-t="logoFile">Transparent logo</span
+          ><input id="brand-file" type="file" accept="image/png,image/webp" /><small
+            data-t="logoHint"
+            >PNG or WebP with transparency, up to 4 MB.</small
+          ></label
+        >
+        <div id="brand-rules" class="overlay-controls" hidden>
+          <label
+            ><span data-t="position">Logo position</span
+            ><select id="brand-position"></select
+          ></label>
+          <div class="split three">
+            <label
+              ><span data-t="sizePercent">Size %</span
+              ><input id="brand-size" type="number" min="5" max="60" step="1"
+            /></label>
+            <label
+              ><span data-t="opacityPercent">Opacity %</span
+              ><input id="brand-opacity" type="number" min="0" max="100" step="1"
+            /></label>
+            <label
+              ><span data-t="paddingPercent">Padding %</span
+              ><input id="brand-padding" type="number" min="0" max="20" step="1"
+            /></label>
           </div>
         </div>
-
-        <div class="form-group">
-          <label data-i18n="label.format">输出格式</label>
-          <div class="format-options">
-            <div class="format-option">
-              <input type="radio" id="formatWebp" name="format" value="webp" checked>
-              <label for="formatWebp">WebP</label>
-            </div>
-            <div class="format-option">
-              <input type="radio" id="formatJpeg" name="format" value="jpeg">
-              <label for="formatJpeg">JPEG</label>
-            </div>
-            <div class="format-option">
-              <input type="radio" id="formatPng" name="format" value="png">
-              <label for="formatPng">PNG</label>
-            </div>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <div class="checkbox-group">
-            <input
-              type="checkbox"
-              id="fullPage"
-              name="fullPage"
-            >
-            <label for="fullPage" class="checkbox-label" data-i18n="label.fullPage">捕获完整页面</label>
-          </div>
-        </div>
-
-        <div class="form-group" id="qualityGroup">
-          <label for="quality" data-i18n="label.quality">图片质量</label>
-          <div class="quality-control">
-            <input
-              type="range"
-              id="quality"
-              name="quality"
-              min="1"
-              max="100"
-              value="90"
-              class="quality-slider"
-            >
-            <span class="quality-value" id="qualityValue">90</span>
-          </div>
-          <div class="quality-info" data-i18n="info.quality">较低的质量会产生较小的文件，但可能降低图像清晰度。仅对 JPEG 和 WebP 格式有效。</div>
-        </div>
-
-        <button type="submit" id="submitBtn" data-i18n="button.generate">
-          生成截图
-        </button>
-
-        <div class="examples">
-          <div class="examples-label" data-i18n="label.examples">快速示例</div>
-          <a href="#" class="example-link" data-url="https://example.com">Example.com</a>
-          <a href="#" class="example-link" data-url="https://bun.sh">Bun</a>
-          <a href="#" class="example-link" data-url="https://nodejs.org">Node.js</a>
-          <a href="#" class="example-link" data-url="https://deno.com">Deno</a>
-          <a href="#" class="example-link" data-url="https://www.google.com">Google</a>
-          <a href="#" class="example-link" data-url="https://github.com">GitHub</a>
-          <a href="#" class="example-link" data-url="https://www.typescriptlang.org">TypeScript</a>
+        <p id="brand-error" class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button id="cancel-brand" type="button" data-t="cancel">Cancel</button
+          ><button id="save-brand" type="submit" class="primary" data-t="saveBrand">
+            Save brand
+          </button>
         </div>
       </form>
-
-      <div id="result" class="result" style="display: none;"></div>
-    </div>
-
-    <footer class="footer">
-      <span data-i18n="footer.project">项目地址：</span><a href="https://github.com/jinzhongjia/screenshot" target="_blank" rel="noopener noreferrer">https://github.com/jinzhongjia/screenshot</a>
-      <div data-i18n="footer.description">Find the source code and documentation on GitHub.</div>
-    </footer>
-  </div>
-
-  <script>
-    // Translation data
-    const translations = {
-      en: {
-        title: 'Web Screenshot Service',
-        subtitle: 'High-performance web screenshot API built with Bun and Puppeteer',
-        label: {
-          url: 'URL',
-          device: 'Device Emulation',
-          width: 'Width',
-          height: 'Height',
-          format: 'Output Format',
-          fullPage: 'Capture Full Page',
-          quality: 'Image Quality',
-          examples: 'Quick Examples'
-        },
-        info: {
-          quality: 'Lower quality produces smaller files but may reduce image clarity. Only effective for JPEG and WebP formats.'
-        },
-        placeholder: {
-          url: 'https://example.com',
-          search: 'Search devices...',
-          pixels: 'pixels'
-        },
-        button: {
-          generate: 'Generate Screenshot',
-          processing: 'Processing...',
-          download: 'Download Image'
-        },
-        device: {
-          loading: 'Loading device list...',
-          custom: 'Custom Size',
-          notFound: 'No matching devices found'
-        },
-        result: {
-          title: 'Web Screenshot',
-          description: 'Description:',
-          device: 'Device:',
-          size: 'Size:',
-          format: 'Format:',
-          fileSize: 'File Size:',
-          unknown: 'Unknown'
-        },
-        loading: {
-          generating: 'Generating screenshot, please wait...'
-        },
-        error: {
-          failed: 'Screenshot Failed',
-          requestFailed: 'Request Failed'
-        },
-        footer: {
-          project: 'Project URL: ',
-          description: 'Find the source code and documentation on GitHub.'
-        }
-      },
-      zh: {
-        title: '网页截图服务',
-        subtitle: '高性能的网页截图 API，基于 Bun 和 Puppeteer 构建',
-        label: {
-          url: '网址',
-          device: '设备模拟',
-          width: '宽度',
-          height: '高度',
-          format: '输出格式',
-          fullPage: '捕获完整页面',
-          quality: '图片质量',
-          examples: '快速示例'
-        },
-        info: {
-          quality: '较低的质量会产生较小的文件，但可能降低图像清晰度。仅对 JPEG 和 WebP 格式有效。'
-        },
-        placeholder: {
-          url: 'https://example.com',
-          search: '搜索设备...',
-          pixels: '像素'
-        },
-        button: {
-          generate: '生成截图',
-          processing: '处理中...',
-          download: '下载图片'
-        },
-        device: {
-          loading: '加载设备列表中...',
-          custom: '自定义尺寸',
-          notFound: '未找到匹配的设备'
-        },
-        result: {
-          title: '网页截图',
-          description: '描述：',
-          device: '设备：',
-          size: '尺寸：',
-          format: '格式：',
-          fileSize: '大小：',
-          unknown: '未知'
-        },
-        loading: {
-          generating: '正在生成截图，请稍候...'
-        },
-        error: {
-          failed: '截图失败',
-          requestFailed: '请求失败'
-        },
-        footer: {
-          project: '项目地址：',
-          description: '在 GitHub 上查看源代码和文档。'
-        }
-      }
-    };
-
-    // Get browser language, default to English
-    function getBrowserLanguage() {
-      const lang = navigator.language || navigator.userLanguage;
-      return lang.startsWith('zh') ? 'zh' : 'en';
-    }
-
-    // Current language
-    let currentLang = getBrowserLanguage();
-
-    // Get translation
-    function t(key) {
-      const keys = key.split('.');
-      let value = translations[currentLang];
-      for (const k of keys) {
-        value = value?.[k];
-      }
-      return value || key;
-    }
-
-    // Update page language
-    function updateLanguage() {
-      // Update all elements with data-i18n attribute
-      document.querySelectorAll('[data-i18n]').forEach(el => {
-        const key = el.getAttribute('data-i18n');
-        el.textContent = t(key);
-      });
-
-      // Update all placeholders with data-i18n-placeholder attribute
-      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
-        const key = el.getAttribute('data-i18n-placeholder');
-        el.placeholder = t(key);
-      });
-
-      // Update language toggle buttons
-      document.querySelectorAll('.language-toggle button').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.lang === currentLang);
-      });
-
-      // Update device select text if showing loading or custom
-      if (deviceSelectText.textContent.includes('Loading') || deviceSelectText.textContent.includes('加载') ||
-          deviceSelectText.textContent.includes('Custom') || deviceSelectText.textContent.includes('自定义')) {
-        deviceSelectText.textContent = currentSelectedDevice === ''
-          ? t('device.custom')
-          : deviceSelectText.textContent;
-      }
-
-      // Re-render device options if loaded
-      if (devicesData) {
-        renderDeviceOptions();
-      }
-    }
-
-    // Language toggle event listeners
-    document.getElementById('langEn').addEventListener('click', () => {
-      currentLang = 'en';
-      updateLanguage();
-    });
-
-    document.getElementById('langZh').addEventListener('click', () => {
-      currentLang = 'zh';
-      updateLanguage();
-    });
-
-    const form = document.getElementById('screenshotForm');
-    const resultDiv = document.getElementById('result');
-    const submitBtn = document.getElementById('submitBtn');
-    const urlInput = document.getElementById('url');
-    const deviceSelect = document.getElementById('device');
-    const deviceSelectTrigger = document.getElementById('deviceSelectTrigger');
-    const deviceSelectText = document.getElementById('deviceSelectText');
-    const deviceSelectDropdown = document.getElementById('deviceSelectDropdown');
-    const deviceSelectOptions = document.getElementById('deviceSelectOptions');
-    const deviceSearchInput = document.getElementById('deviceSearchInput');
-    const customSizeRow = document.getElementById('customSizeRow');
-    const widthInput = document.getElementById('width');
-    const heightInput = document.getElementById('height');
-    const fullPageCheckbox = document.getElementById('fullPage');
-    const qualitySlider = document.getElementById('quality');
-    const qualityValue = document.getElementById('qualityValue');
-    const qualityGroup = document.getElementById('qualityGroup');
-    const formatRadios = document.querySelectorAll('input[name="format"]');
-
-    let devicesData = null;
-    let currentSelectedDevice = '';
-
-    // Update quality value display and slider fill
-    function updateQualitySlider() {
-      const value = qualitySlider.value;
-      const min = qualitySlider.min || 1;
-      const max = qualitySlider.max || 100;
-      const percentage = ((value - min) / (max - min)) * 100;
-
-      // Update displayed value
-      qualityValue.textContent = value;
-
-      // Update slider background (for WebKit browsers)
-      qualitySlider.style.background = `linear-gradient(to right, #4a5568 0%, #4a5568 ${percentage}%, #e2e8f0 ${percentage}%, #e2e8f0 100%)`;
-    }
-
-    // Initialize slider on page load
-    updateQualitySlider();
-
-    qualitySlider.addEventListener('input', updateQualitySlider);
-
-    // Handle format selection - hide quality for PNG
-    formatRadios.forEach(radio => {
-      radio.addEventListener('change', (e) => {
-        const selectedFormat = e.target.value;
-        if (selectedFormat === 'png') {
-          qualityGroup.style.display = 'none';
-        } else {
-          qualityGroup.style.display = 'block';
-        }
-      });
-    });
-
-    // Category name mapping for Chinese labels
-    const categoryLabels = {
-      'iPhone': 'iPhone',
-      'iPad': 'iPad',
-      'Google Pixel': 'Google Pixel',
-      'Samsung Galaxy S': 'Samsung Galaxy S',
-      'Other Android': '其他 Android',
-      'Desktop': '桌面'
-    };
-
-    // Load devices from API
-    async function loadDevices() {
-      try {
-        deviceSelectText.textContent = t('device.loading');
-        const response = await fetch('/devices');
-        const data = await response.json();
-
-        if (data.success && data.devices) {
-          devicesData = data.devices;
-          renderDeviceOptions();
-          deviceSelectText.textContent = t('device.custom');
-        } else {
-          console.error('Failed to load devices');
-          deviceSelectText.textContent = t('device.custom');
-        }
-      } catch (error) {
-        console.error('Error loading devices:', error);
-        deviceSelectText.textContent = t('device.custom');
-      }
-    }
-
-    // Render device options in custom dropdown
-    function renderDeviceOptions(searchTerm = '') {
-      if (!devicesData) return;
-
-      deviceSelectOptions.innerHTML = '';
-      let hasResults = false;
-
-      // Add custom size option first
-      const customOption = document.createElement('div');
-      customOption.className = 'custom-select-option';
-      customOption.dataset.value = '';
-      const customText = t('device.custom');
-      customOption.textContent = customText;
-      if (currentSelectedDevice === '') {
-        customOption.classList.add('selected');
-      }
-      customOption.addEventListener('click', () => selectDevice('', customText));
-
-      if (searchTerm === '' || customText.toLowerCase().includes(searchTerm.toLowerCase())) {
-        deviceSelectOptions.appendChild(customOption);
-        hasResults = true;
-      }
-
-      // Add categorized devices
-      for (const [category, devices] of Object.entries(devicesData)) {
-        if (devices.length === 0) continue;
-
-        const filteredDevices = searchTerm
-          ? devices.filter(device =>
-              device.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-              `${device.width}x${device.height}`.includes(searchTerm)
-            )
-          : devices;
-
-        if (filteredDevices.length === 0) continue;
-
-        hasResults = true;
-
-        // Create group
-        const group = document.createElement('div');
-        group.className = 'custom-select-group';
-
-        const groupLabel = document.createElement('div');
-        groupLabel.className = 'custom-select-group-label';
-        groupLabel.textContent = categoryLabels[category] || category;
-        group.appendChild(groupLabel);
-
-        filteredDevices.forEach(device => {
-          const option = document.createElement('div');
-          option.className = 'custom-select-option';
-          option.dataset.value = device.name;
-          option.textContent = `${device.name} (${device.width}×${device.height})`;
-
-          if (currentSelectedDevice === device.name) {
-            option.classList.add('selected');
-          }
-
-          option.addEventListener('click', () => {
-            selectDevice(device.name, `${device.name} (${device.width}×${device.height})`);
-          });
-
-          group.appendChild(option);
-        });
-
-        deviceSelectOptions.appendChild(group);
-      }
-
-      // Show no results message
-      if (!hasResults) {
-        const noResults = document.createElement('div');
-        noResults.className = 'custom-select-no-results';
-        noResults.textContent = t('device.notFound');
-        deviceSelectOptions.appendChild(noResults);
-      }
-    }
-
-    // Select a device
-    function selectDevice(value, text) {
-      currentSelectedDevice = value;
-      deviceSelect.value = value;
-      deviceSelectText.textContent = text;
-      closeDropdown();
-
-      // Trigger change event
-      if (value === '') {
-        customSizeRow.style.display = 'grid';
-        widthInput.removeAttribute('disabled');
-        heightInput.removeAttribute('disabled');
-        fullPageCheckbox.removeAttribute('disabled');
-      } else {
-        customSizeRow.style.display = 'none';
-        widthInput.setAttribute('disabled', 'true');
-        heightInput.setAttribute('disabled', 'true');
-        if (value.includes('iPhone') || value.includes('iPad') ||
-            value.includes('Pixel') || value.includes('Galaxy')) {
-          fullPageCheckbox.checked = false;
-        }
-      }
-
-      // Update selected state in options
-      renderDeviceOptions(deviceSearchInput.value);
-    }
-
-    // Toggle dropdown
-    function toggleDropdown() {
-      const isActive = deviceSelectDropdown.classList.contains('active');
-      if (isActive) {
-        closeDropdown();
-      } else {
-        openDropdown();
-      }
-    }
-
-    // Open dropdown
-    function openDropdown() {
-      deviceSelectTrigger.classList.add('active');
-      deviceSelectDropdown.classList.add('active');
-      deviceSearchInput.value = '';
-      renderDeviceOptions();
-      setTimeout(() => deviceSearchInput.focus(), 100);
-    }
-
-    // Close dropdown
-    function closeDropdown() {
-      deviceSelectTrigger.classList.remove('active');
-      deviceSelectDropdown.classList.remove('active');
-      deviceSearchInput.value = '';
-    }
-
-    // Event listeners for custom select
-    deviceSelectTrigger.addEventListener('click', toggleDropdown);
-
-    deviceSearchInput.addEventListener('input', (e) => {
-      renderDeviceOptions(e.target.value);
-    });
-
-    deviceSearchInput.addEventListener('click', (e) => {
-      e.stopPropagation();
-    });
-
-    // Close dropdown when clicking outside
-    document.addEventListener('click', (e) => {
-      if (!deviceSelectTrigger.contains(e.target) && !deviceSelectDropdown.contains(e.target)) {
-        closeDropdown();
-      }
-    });
-
-    // Prevent dropdown close when clicking inside dropdown
-    deviceSelectDropdown.addEventListener('click', (e) => {
-      e.stopPropagation();
-    });
-
-    // Initialize language on page load
-    updateLanguage();
-
-    // Load devices on page load
-    loadDevices();
-
-    // 示例链接点击事件
-    document.querySelectorAll('.example-link').forEach(link => {
-      link.addEventListener('click', (e) => {
-        e.preventDefault();
-        urlInput.value = link.dataset.url;
-        urlInput.focus();
-      });
-    });
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-
-      const formData = new FormData(form);
-      const deviceValue = formData.get('device');
-
-      const selectedFormat = formData.get('format') || 'webp';
-
-      const data = {
-        url: formData.get('url'),
-        fullPage: formData.get('fullPage') === 'on',
-        type: selectedFormat,
-        format: 'json'
-      };
-
-      // Only add quality for formats that support it (not PNG)
-      if (selectedFormat !== 'png') {
-        data.quality = parseInt(formData.get('quality'));
-      }
-
-      // 如果选择了设备，添加设备参数；否则添加自定义尺寸
-      if (deviceValue && deviceValue !== '') {
-        data.device = deviceValue;
-      } else {
-        data.width = parseInt(formData.get('width'));
-        data.height = parseInt(formData.get('height'));
-      }
-
-      // 显示加载状态
-      resultDiv.style.display = 'block';
-      resultDiv.innerHTML = `
-        <div class="loading">
-          <div class="spinner"></div>
-          <p style="color: #718096;">${t('loading.generating')}</p>
+    </dialog>
+    <dialog id="delete-dialog" aria-labelledby="delete-title">
+      <form method="dialog">
+        <h2 id="delete-title"></h2>
+        <p id="delete-description"></p>
+        <div class="dialog-actions">
+          <button value="cancel" data-t="cancel">Cancel</button
+          ><button class="danger" value="confirm" data-t="delete">Delete</button>
         </div>
-      `;
-      submitBtn.disabled = true;
-      submitBtn.textContent = t('button.processing');
-
-      try {
-        const response = await fetch('/screenshot', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(data)
-        });
-
-        const result = await response.json();
-
-        if (result.success) {
-          const format = result.metadata?.format || selectedFormat;
-          const mimeType = getMimeType(format);
-          const fileExt = getFileExtension(format);
-          const imgData = `data:${mimeType};base64,${result.screenshot}`;
-
-          const displayInfo = deviceValue && deviceValue !== ''
-            ? `<p><strong>${t('result.device')}</strong> ${deviceValue}</p>`
-            : '';
-
-          resultDiv.innerHTML = `
-            <div class="result-info">
-              <h3>${result.title || t('result.title')}</h3>
-              ${result.description ? `<p><strong>${t('result.description')}</strong> ${result.description}</p>` : ''}
-              ${displayInfo}
-              <p><strong>${t('result.size')}</strong> ${result.metadata?.width || data.width || t('result.unknown')} × ${result.metadata?.height || data.height || t('result.unknown')} ${t('placeholder.pixels')}</p>
-              <p><strong>${t('result.format')}</strong> ${format.toUpperCase()}</p>
-              <p><strong>${t('result.fileSize')}</strong> ${formatFileSize(result.metadata?.size)}</p>
-            </div>
-            <div class="screenshot-preview">
-              <img src="${imgData}" alt="Screenshot">
-              <button class="download-btn" onclick="downloadScreenshot('${imgData}', '${sanitizeFilename(result.title)}', '${fileExt}')">
-                ${t('button.download')}
-              </button>
-            </div>
-          `;
-        } else {
-          resultDiv.innerHTML = `
-            <div class="error">
-              <strong>${t('error.failed')}</strong><br>
-              ${result.error}
-            </div>
-          `;
-        }
-      } catch (error) {
-        resultDiv.innerHTML = `
-          <div class="error">
-            <strong>${t('error.requestFailed')}</strong><br>
-            ${error.message}
-          </div>
-        `;
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = t('button.generate');
-      }
-    });
-
-    function formatFileSize(bytes) {
-      if (!bytes) return t('result.unknown');
-      const kb = bytes / 1024;
-      if (kb < 1024) return `${kb.toFixed(1)} KB`;
-      return `${(kb / 1024).toFixed(2)} MB`;
-    }
-
-    function sanitizeFilename(title) {
-      if (!title) return 'screenshot';
-      return title.replace(/[^a-z0-9]/gi, '-').toLowerCase();
-    }
-
-    function getMimeType(format) {
-      const mimeTypes = {
-        'webp': 'image/webp',
-        'png': 'image/png',
-        'jpeg': 'image/jpeg',
-        'jpg': 'image/jpeg'
-      };
-      return mimeTypes[format] || 'image/webp';
-    }
-
-    function getFileExtension(format) {
-      const extensions = {
-        'webp': 'webp',
-        'png': 'png',
-        'jpeg': 'jpg',
-        'jpg': 'jpg'
-      };
-      return extensions[format] || 'webp';
-    }
-
-    function downloadScreenshot(dataUrl, title, extension) {
-      const link = document.createElement('a');
-      link.href = dataUrl;
-      link.download = `${title || 'screenshot'}-${Date.now()}.${extension || 'webp'}`;
-      link.click();
-    }
-  </script>
-</body>
+      </form>
+    </dialog>
+  </body>
 </html>

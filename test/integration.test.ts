@@ -142,12 +142,13 @@ describe('Integration Tests', () => {
   describe('Edge Cases', () => {
     let service: EnhancedScreenshotService;
     let edgeServer: ReturnType<typeof Bun.serve>;
-    const edgePort = 3100;
-    const edgeBaseUrl = `http://127.0.0.1:${edgePort}`;
+
+    let edgeBaseUrl: string;
 
     beforeAll(() => {
       edgeServer = Bun.serve({
-        port: edgePort,
+        hostname: '127.0.0.1',
+        port: 0,
         fetch: async (req) => {
           const url = new URL(req.url);
           const content = `<html><body><h1>Edge Cases</h1><p>${url.pathname}</p><p>${
@@ -161,12 +162,13 @@ describe('Integration Tests', () => {
         },
       });
 
+      edgeBaseUrl = edgeServer.url.origin;
       service = createEnhancedScreenshotService();
     });
 
     afterAll(async () => {
       await service.close();
-      edgeServer.stop();
+      await edgeServer.stop(true);
     });
 
     test('should handle very small dimensions', async () => {

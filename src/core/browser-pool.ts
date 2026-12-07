@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { join } from 'node:path';
 import puppeteer, { type Browser } from 'puppeteer';
 import type {
   BrowserConfig,
@@ -81,6 +83,43 @@ function uniqueArgs(args: string[] | undefined): string[] | undefined {
   return Array.from(new Set(args));
 }
 
+async function closeBrowser(browser: Browser): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      browser.close(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(async () => {
+          const child = browser.process();
+          try {
+            if (child?.pid && typeof child.exitCode !== 'number' && !child.signalCode) {
+              if (process.platform === 'win32' && process.env.SystemRoot) {
+                // Terminate Chromium's renderer tree as well as its parent process.
+                await new Promise<void>((done) => {
+                  execFile(
+                    join(process.env.SystemRoot!, 'System32', 'taskkill.exe'),
+                    ['/PID', String(child.pid), '/T', '/F'],
+                    { timeout: 1500, windowsHide: true },
+                    () => done()
+                  );
+                });
+              }
+              if (typeof child.exitCode !== 'number' && !child.signalCode) child.kill();
+            }
+          } catch (error) {
+            console.error('Failed to terminate browser process:', error);
+          } finally {
+            void browser.disconnect().catch(() => undefined);
+            resolve();
+          }
+        }, 2500);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export class BrowserPoolManager {
   private static instance: BrowserPoolManager | null = null;
 
@@ -109,7 +148,7 @@ export class BrowserPoolManager {
   }
 
   async acquire(options: BrowserPoolAcquireOptions): Promise<BrowserPoolAcquireResult> {
-    return await this.mutex.withLock(async () => {
+    const { result } = await this.mutex.withLock(async () => {
       if (this.closed) {
         throw new Error('BrowserPoolManager has been shut down');
       }
@@ -120,16 +159,17 @@ export class BrowserPoolManager {
 
       const availableBrowser = this.takeAvailableBrowser(pool);
       if (availableBrowser) {
-        return { browser: availableBrowser, poolKey };
+        return { result: { browser: availableBrowser, poolKey } };
       }
 
       const maybeBrowser = await this.maybeCreateBrowser(poolKey, pool);
       if (maybeBrowser) {
-        return { browser: maybeBrowser, poolKey };
+        return { result: { browser: maybeBrowser, poolKey } };
       }
 
-      return await this.enqueuePendingRequest(poolKey, pool, options);
+      return { result: this.enqueuePendingRequest(pool, options) };
     });
+    return result;
   }
 
   async release(poolKey: string, browser: Browser): Promise<void> {
@@ -174,7 +214,7 @@ export class BrowserPoolManager {
       this.totalBrowsers = Math.max(0, this.totalBrowsers - 1);
 
       try {
-        await browser.close();
+        await closeBrowser(browser);
       } catch (error) {
         console.error('Failed to close browser during invalidate:', error);
       }
@@ -216,9 +256,9 @@ export class BrowserPoolManager {
         for (const browser of pool.browsers) {
           this.clearIdleTimer(pool, browser);
           closeTasks.push(
-            browser
-              .close()
-              .catch((error) => console.error('Failed to close browser during shutdown:', error))
+            closeBrowser(browser).catch((error) =>
+              console.error('Failed to close browser during shutdown:', error)
+            )
           );
         }
 
@@ -263,7 +303,6 @@ export class BrowserPoolManager {
   }
 
   private async enqueuePendingRequest(
-    poolKey: string,
     pool: PoolState,
     options: BrowserPoolAcquireOptions
   ): Promise<BrowserPoolAcquireResult> {
@@ -308,7 +347,9 @@ export class BrowserPoolManager {
 
       const pending = pool.pending.shift();
       if (!pending) {
-        await this.release(poolKey, created);
+        pool.usage.set(created, 0);
+        pool.available.add(created);
+        this.scheduleIdleClose(poolKey, pool, created);
         break;
       }
 
@@ -411,6 +452,8 @@ export class BrowserPoolManager {
     const launchOptions: Parameters<typeof puppeteer.launch>[0] = {
       headless: config.headless ?? true,
       args: config.args,
+      timeout: config.defaultTimeout,
+      protocolTimeout: config.defaultTimeout,
     };
 
     if (config.executablePath) {
