@@ -33,6 +33,7 @@
     "clean": "bunx rimraf dist out .bun",
     "test": "bun test",
     "test:mvp:browser": "bun ./test/mvp-browser.ts",
+    "test:mvp:docker": "bun ./test/mvp-docker.ts",
     "typecheck": "tsc --noEmit",
     "test:basic": "bun test test/screenshot.test.ts",
     "test:enhanced": "bun test test/screenshot-enhanced.test.ts",

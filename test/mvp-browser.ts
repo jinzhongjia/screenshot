@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import puppeteer, { type Page } from 'puppeteer';
+import puppeteer, { type Browser, type Page } from 'puppeteer';
 import sharp from 'sharp';
 
 const dir = mkdtempSync(join(tmpdir(), 'lonoup-browser-'));
@@ -88,8 +88,9 @@ async function capture(page: Page, theme: string) {
 }
 
 let server = start();
-const browser = await puppeteer.launch({ args: [] });
+let browser: Browser | undefined;
 try {
+  browser = await puppeteer.launch({ args: [] });
   const page = await browser.newPage();
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => {
@@ -153,18 +154,22 @@ try {
   const exported = page.waitForResponse((item) => item.url().endsWith('/export'));
   await page.click('#download');
   const fileResponse = await exported;
-  const bytes = Buffer.from(await fileResponse.buffer());
   assert.equal(fileResponse.status(), 200);
   const rendered = await page.$eval('#preview-image', async (node) =>
     Array.from(new Uint8Array(await (await fetch((node as HTMLImageElement).src)).arrayBuffer()))
   );
-  assert.deepEqual(bytes, Buffer.from(rendered));
-  for (let i = 0; i < 50 && !readdirSync(downloadDir).some((name) => name.endsWith('.png')); i++) {
+  const expected = Buffer.from(rendered);
+  let downloaded: Buffer | undefined;
+  for (let i = 0; i < 100; i++) {
+    const file = readdirSync(downloadDir).find((name) => name.endsWith('.png'));
+    if (file) {
+      downloaded = readFileSync(join(downloadDir, file));
+      if (downloaded.length >= expected.length) break;
+    }
     await Bun.sleep(100);
   }
-  const file = readdirSync(downloadDir).find((name) => name.endsWith('.png'));
-  assert.ok(file, 'Chromium downloaded a PNG');
-  assert.deepEqual(readFileSync(join(downloadDir, file)), bytes);
+  assert.ok(downloaded?.length, 'Chromium downloaded a PNG');
+  assert.deepEqual(downloaded, expected);
 
   await page.click('[data-view=settings]');
   await page.select('#language', 'vi');
@@ -236,8 +241,11 @@ try {
     'Browser acceptance passed: real GitHub themes, brand reuse after restart, crop and download parity, history, mobile, localization, request boundary.'
   );
 } finally {
-  await browser.close();
-  server.kill();
-  await server.exited;
-  rmSync(dir, { recursive: true, force: true });
+  try {
+    await browser?.close();
+  } finally {
+    server.kill();
+    await server.exited;
+    rmSync(dir, { recursive: true, force: true });
+  }
 }

@@ -38,6 +38,8 @@ docker compose logs capture
 docker compose down
 ```
 
+Set `CAPTURE_PORT` before starting Compose to use a different loopback port.
+
 Chromium must be allowed to start its sandbox on the Docker host. If the container’s kernel or namespace policy prevents that, use native Bun and Chromium. The app targets local use. Public access requires authentication and independently enforced browser/network isolation.
 
 ## API and development
@@ -54,13 +56,14 @@ bun run lint
 bun run typecheck
 bun test
 bun run test:mvp:browser
+bun run test:mvp:docker
 bun run build
 bun run build:lib
 bun run build:demo
 bun run worker:dry-run
 ```
 
-The browser acceptance command uses a public GitHub repository and requires network access. See the [MVP spec](docs/CAPTURE_MVP.md) and [verification notes](docs/MVP_ACCEPTANCE.md).
+The browser and Docker acceptance commands use public GitHub repositories and require network access. The Docker command creates a temporary Compose project and removes its test data afterward. If the host explicitly rejects Chromium's sandbox, the command reports the real capture skip and verifies the sandbox error response, export, and storage using a synthetic image. Set `CAPTURE_TEST_REQUIRE_SANDBOX=1` to require real Chromium captures in Docker. See the [MVP spec](docs/CAPTURE_MVP.md) and [verification notes](docs/MVP_ACCEPTANCE.md).
 
 To run the Bun app bundle, keep the checkout’s production dependencies installed, change into `dist/app`, and run `bun index.js`. Set `CAPTURE_DATA_DIR` to the absolute path of your existing data directory if you want that instance to use your saved state.
 

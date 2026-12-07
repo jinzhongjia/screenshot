@@ -32,3 +32,20 @@ jobs:
           bun run build
           bun run build:lib
           bun run build:demo
+  browser-acceptance:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v1
+      - run: bun install --frozen-lockfile
+      - run: bun x puppeteer browsers install chrome
+      - run: bun run test:mvp:browser
+  docker-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v1
+      - run: bun install --frozen-lockfile
+      - run: bun run test:mvp:docker
