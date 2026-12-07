@@ -1,0 +1,168 @@
+import { expect, test } from 'bun:test';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import type { HTTPRequest, Page } from 'puppeteer';
+import sharp from 'sharp';
+import { publicAddress, repositoryUrl, targetUrl } from '../src/capture/input';
+import { controlNetwork, resolvePublic } from '../src/capture/network';
+import { cropGeometry, normalizeLogo, renderImage } from '../src/capture/images';
+import { defaultOverlay, edit, formats, ratios } from '../src/capture/schema';
+import { CaptureStore } from '../src/capture/store';
+
+test('public URL policy handles IPv4, IPv6 and GitHub repository normalization', async () => {
+  for (const address of [
+    '127.0.0.1',
+    '10.0.0.1',
+    '169.254.169.254',
+    '100.64.0.1',
+    '192.0.2.1',
+    '198.18.0.1',
+    '::1',
+    '::ffff:127.0.0.1',
+    'fe80::1',
+    'fc00::5',
+    '2001:db8::1',
+    'ff02::1',
+  ]) {
+    expect(publicAddress(address)).toBe(false);
+  }
+  expect(publicAddress('8.8.8.8')).toBe(true);
+  expect(publicAddress('2606:4700::1111')).toBe(true);
+  expect(() => targetUrl('file:///tmp/sample')).toThrow('invalid_url');
+  expect(() => targetUrl('http://127.0.0.1')).toThrow('blocked_target');
+  expect(() => targetUrl('http://localhost')).toThrow('blocked_target');
+  expect(() => targetUrl('https://foo:bar@github.com')).toThrow('invalid_url');
+  await expect(resolvePublic('localhost')).rejects.toThrow('blocked_target');
+  expect(
+    repositoryUrl(
+      targetUrl('https://www.github.com/octocat/Spoon-Knife.git/blob/main/README.md?q=1')
+    )?.href
+  ).toBe('https://github.com/octocat/Spoon-Knife');
+  expect(repositoryUrl(targetUrl('https://github.com/topics/typescript'))).toBeNull();
+});
+
+test('browser request guard blocks private redirects and subresources before transport', async () => {
+  const frame = {};
+  let handle: (request: HTTPRequest) => void = () => undefined;
+  const page = {
+    on(_event: string, handler: typeof handle) {
+      handle = handler;
+    },
+    mainFrame: () => frame,
+    setBypassServiceWorker: () => Promise.resolve(),
+    setRequestInterception: () => Promise.resolve(),
+  } as unknown as Page;
+  const guard = await controlNetwork(page, new AbortController().signal);
+  async function blocked(url: string, main: boolean, redirected = false) {
+    const outcome = Promise.withResolvers<string>();
+    handle({
+      url: () => url,
+      isNavigationRequest: () => main,
+      frame: () => frame,
+      method: () => 'GET',
+      resourceType: () => (main ? 'document' : 'image'),
+      redirectChain: () => (redirected ? [{}] : []),
+      isInterceptResolutionHandled: () => false,
+      abort: (reason: string) => {
+        outcome.resolve(reason);
+      },
+      respond: () => {
+        outcome.resolve('unexpected response');
+      },
+    } as unknown as HTTPRequest);
+    expect(await outcome.promise).toBe('blockedbyclient');
+  }
+  await blocked('http://127.0.0.1/', true, true);
+  expect(guard.error()?.code).toBe('blocked_target');
+  await blocked('http://169.254.169.254/', false);
+  await blocked('http://[::1]/', false);
+});
+
+async function fixtureLogo() {
+  return sharp(Buffer.from([0, 0, 0, 0, 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 0, 0]), {
+    raw: { width: 2, height: 2, channels: 4 },
+  })
+    .png()
+    .toBuffer();
+}
+
+test('Sharp validates uploads and renders every crop ratio and export format', async () => {
+  const logo = await normalizeLogo(await fixtureLogo());
+  await expect(normalizeLogo(Buffer.from('<svg />'))).rejects.toThrow('invalid_logo');
+  await expect(normalizeLogo(new Uint8Array(4 * 1024 * 1024 + 1))).rejects.toThrow(
+    'upload_too_large'
+  );
+  const original = await sharp({
+    create: { width: 480, height: 320, channels: 3, background: '#112233' },
+  })
+    .png()
+    .toBuffer();
+
+  for (const ratio of ratios) {
+    const configuration = edit({ ratio, zoom: 1.2, x: 1, y: 1 });
+    const crop = cropGeometry(480, 320, configuration);
+    const result = await sharp(await renderImage(original, null, configuration, false)).metadata();
+    expect([result.width, result.height]).toEqual([crop.width, crop.height]);
+    if (ratio !== 'original') {
+      const [w, h] = ratio.split(':').map(Number);
+      expect(result.width * h!).toBe(result.height * w!);
+    }
+  }
+  for (const format of formats) {
+    const configuration = edit({
+      format,
+      ratio: '1:1',
+      overlay: { position: 'top-left', size: 0.25, opacity: 0.6, padding: 0.1 },
+    });
+    const preview = await renderImage(original, logo, configuration, true);
+    const file = await renderImage(original, logo, configuration, false);
+    const info = await sharp(file).metadata();
+    expect(info.format).toBe(format);
+    expect(info.width).toBe(320);
+    expect(info.height).toBe(320);
+    if (format === 'png') {
+      expect(file.equals(preview)).toBe(true);
+      const marked = await sharp(file)
+        .extract({ left: 100, top: 42, width: 1, height: 1 })
+        .raw()
+        .toBuffer();
+      expect(marked[1]).toBeGreaterThan(80);
+      expect(marked[1]).toBeLessThan(210);
+    }
+  }
+});
+
+test('SQLite store persists logo, defaults and edits and collects owned files', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'lonoup-store-'));
+  let store = new CaptureStore(directory);
+  try {
+    const logo = await fixtureLogo();
+    const brand = store.createBrand('Example', logo, defaultOverlay);
+    expect(store.settings().defaultBrandId).toBe(brand.id);
+    const item = store.addCapture(
+      {
+        url: 'https://example.com/',
+        title: 'Example',
+        mode: 'viewport',
+        theme: 'dark',
+        width: 2,
+        height: 2,
+      },
+      logo
+    );
+    store.saveEdit(item.id, edit({ brandId: brand.id, ratio: '1:1' }));
+    store.close();
+    store = new CaptureStore(directory);
+    expect(store.logo(brand.id).equals(logo)).toBe(true);
+    expect(store.captures()[0]?.editor).toMatchObject({ brandId: brand.id, ratio: '1:1' });
+    store.deleteCapture(item.id);
+    expect(() => store.original(item.id)).toThrow('capture_missing');
+    store.deleteBrand(brand.id);
+    expect(store.settings().defaultBrandId).toBeNull();
+    expect(readdirSync(join(directory, 'assets'))).toEqual([]);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

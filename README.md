@@ -1,277 +1,69 @@
-# Screenshot Service
+# LonoUp Capture
 
-High-performance website screenshot toolkit powered by [Bun](https://bun.sh) and [Puppeteer](https://pptr.dev). The project bundles an API server, TypeScript/JavaScript library, and rich examples so you can capture, transform, and automate page screenshots at scale.
+LonoUp Capture turns a public GitHub README or webpage into a branded image. It runs on your computer and stores originals, logos, presets, and settings locally.
 
-> Looking for Chinese documentation? See [README.zh-CN.md](./README.zh-CN.md).
+## Run locally
 
-## Features
+Install Bun 1.3 or newer and a sandbox-capable Chromium browser. From this repository:
 
-- Capture webpages as `webp`, `png`, or `jpeg`
-- Extract page metadata (title, description) alongside images
-- Device emulation presets (mobile, tablet, desktop) and custom viewports
-- Advanced flows: element-only capture, clipping, dark mode, geolocation, form filling, script/CSS injection
-- Built-in caching support for repeated screenshots
-- First-class API server with health check and optional demo UI
-- Docker image and compose setup for quick deployment
-- Extensive TypeScript types and usage examples
-
-## Getting Started
-
-### Prerequisites
-
-- [Bun](https://bun.sh) ≥ 1.0
-- Chromium dependencies (see `Dockerfile` for a complete list)
-
-### Install & Run Locally
-
-```bash
-bun install
-
-# Development mode with hot reload
-bun run dev
-
-# Production server
+```sh
+bun install --frozen-lockfile
+bun x puppeteer browsers install chrome
 bun run start
 ```
 
-The API server listens on `http://localhost:3000` by default. A demo UI is available at `/` when `ENABLE_DEMO` is `true`.
+Open [the local workspace](http://127.0.0.1:3000). A system Chromium installation is also supported through `PUPPETEER_EXECUTABLE_PATH`. For example, set it in PowerShell before starting the app:
 
-### Build Artifacts
-
-```bash
-# Compile library to ./dist and server binaries
-bun run build
-
-# Generate TypeScript declarations only
-bun run build:lib
-
-# Generate standalone binaries
-bun run build:binary
+```powershell
+$env:PUPPETEER_EXECUTABLE_PATH = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+bun run start
 ```
 
-## Project Structure
+1. Open **Brands** and upload a still transparent PNG or WebP logo up to 4 MB. The first brand becomes the default. Use **Set as default** or **Settings** to change it.
+2. Paste a public GitHub repository URL in **Capture**. Auto detect opens the repository and captures its visible README. Choose a light or dark capture theme independently of the app’s appearance.
+3. Adjust the crop ratio, zoom, horizontal and vertical position, or logo placement, size, opacity, and padding. Download as PNG, JPEG, or WebP.
+4. Reopen a capture from **History** to edit or export again. The original is kept and the last exported edit is saved. Saved brands are available after restart.
 
-```text
-src/
-├── core/            # Screenshot engines (basic & enhanced)
-├── server/          # API server and entrypoint
-├── types/           # Shared TypeScript definitions
-└── index.ts         # Library export surface
-examples/            # Usage demos for API and advanced features
-public/              # Demo web UI served at /
-test/                # Bun test suites
+Other capture modes include repository overview, visible area and full page. If a README is absent, use **Capture overview**. Vietnamese and English are available in **Settings**.
+
+## Storage and local deployment
+
+The process listens on `127.0.0.1:3000` by default. Configure `PORT` and `CAPTURE_DATA_DIR` through environment variables or a local `.env` file. The default data directory is `.capture-data`. Close the app before copying the full directory as a backup. Keep its SQLite database and `assets` directory together.
+
+Docker Compose publishes the app to host loopback and stores data in a named volume.
+
+```sh
+docker compose up --build -d
+docker compose logs capture
+docker compose down
 ```
 
-## Library Usage
+Chromium must be allowed to start its sandbox on the Docker host. If the container’s kernel or namespace policy prevents that, use native Bun and Chromium. The app targets local use. Public access requires authentication and independently enforced browser/network isolation.
 
-### Basic Screenshot
+## API and development
 
-```ts
-import { createScreenshotService } from '@screenshot/service';
+- `GET /health` checks that the HTTP app is live.
+- `/api/v1/captures` lists and creates captures. Use `/:id` to read or delete, `/:id/original` to read the original, and `/:id/preview` or `/:id/export` to render an edit.
+- `/api/v1/brands` lists and creates brands. Creation uses multipart fields `name` and `logo`. Patch `/:id` to update the name or overlay preset, and post PNG or WebP bytes to `/:id/logos` to replace its logo.
+- `/api/v1/settings` supports GET and PATCH.
+- Local `POST /screenshot` supports basic typed screenshot options and JSON or image output. The server rejects user-supplied scripts, browser flags, authentication headers, and cookies. The TypeScript library and Worker remain separate entry points.
+- Originals are capped at 16 megapixels, 10,000 pixels high and 24 MiB per capture. The app retains up to 60 captures and 256 MiB of original images. One browser capture runs at a time. Remote JavaScript and embedded documents are disabled, so pages that require them may render partially.
 
-const service = createScreenshotService();
-
-const result = await service.capture({
-  url: 'https://example.com',
-  width: 1280,
-  height: 720,
-  type: 'png',
-});
-
-if (result.success && result.screenshot) {
-  await Bun.write('example.png', result.screenshot);
-}
-
-await service.close();
-```
-
-### Enhanced Workflows
-
-```ts
-import { createEnhancedScreenshotService } from '@screenshot/service';
-
-const service = createEnhancedScreenshotService();
-
-await service.capture({
-  url: 'https://github.com',
-  fullPage: true,
-  darkMode: true,
-  device: 'Desktop 4K',
-  actions: {
-    waitForSelector: '.header',
-    injectCSS: 'body { zoom: 0.9; }',
-  },
-});
-
-await service.close();
-```
-
-Refer to `examples/` for full scripts covering caching, authentication, geolocation, and more.
-
-## API Reference
-
-### Endpoints
-
-- `GET /health`: returns `{ status: 'healthy' | 'unhealthy', timestamp }`
-- `POST /screenshot`: accepts a JSON payload and supports the optional `format` query parameter
-
-### Request Payload Example
-
-```jsonc
-{
-  "url": "https://example.com",
-  "width": 1280,
-  "height": 720,
-  "fullPage": false,
-  "type": "webp",
-  "device": "iPhone 12",
-  "actions": {
-    "waitForSelector": "#hero",
-    "hideElements": [".ads"],
-  },
-  "format": "json",
-}
-```
-
-### Response Formats
-
-- `format=json`: returns metadata, title, description, and a Base64-encoded screenshot payload
-- `format=image`: streams the binary image with the appropriate `Content-Type`
-
-Request example:
-
-```bash
-curl -X POST http://localhost:3000/screenshot \
-  -H 'Content-Type: application/json' \
-  -d '{
-        "url": "https://example.com",
-        "fullPage": true,
-        "format": "json"
-      }'
-```
-
-## Configuration
-
-Control runtime behavior via environment variables:
-
-| Variable                    | Default        | Description                                               |
-| --------------------------- | -------------- | --------------------------------------------------------- |
-| `PORT`                      | `3000`         | HTTP port                                                 |
-| `HOST`                      | `localhost`    | Bind address                                              |
-| `CORS`                      | `true`         | Enables CORS headers                                      |
-| `ENABLE_DEMO`               | `true`         | Serves the interactive demo UI                            |
-| `HEADLESS`                  | `true`         | Launches the browser in headless mode                     |
-| `TIMEOUT`                   | `30000`        | Default page load timeout (ms)                            |
-| `PUPPETEER_EXECUTABLE_PATH` | auto-detect    | Custom Chromium path (Docker default `/usr/bin/chromium`) |
-| `ACQUIRE_TIMEOUT`           | `0` (disabled) | Max wait time when borrowing a browser from the pool (ms) |
-| `KEEP_ALIVE`                | `0` (disabled) | Idle browser lifetime before automatic shutdown (ms)      |
-| `MAX_PAGES_PER_BROWSER`     | `0` (disabled) | Max concurrent pages per browser instance                 |
-| `MAX_BROWSERS_PER_CONFIG`   | `0` (disabled) | Max browsers for a single configuration key               |
-| `MAX_TOTAL_BROWSERS`        | `4`            | Global cap across all pools                               |
-| `POOL_ACQUIRE_TIMEOUT`      | `30000`        | Default wait time shared by all configs (ms)              |
-| `POOL_KEEP_ALIVE`           | `60000`        | Idle close timeout shared by all configs (ms)             |
-
-When bootstrapping via `ApiServer` or `createScreenshotService`, you can pass additional browser settings through `ServerConfig.browser`.
-
-### API Server Usage
-
-The built-in `ApiServer` exposes only two endpoints by default:
-
-- `GET /health`: readiness probe
-- `POST /screenshot`: screenshot API (supports `OPTIONS` for CORS)
-
-You can extend the server by providing custom routes. Each route receives the request along with the server config and an instance of `ScreenshotService`.
-
-```ts
-import { ApiServer } from '@jinzhongjia/screenshot';
-
-const server = new ApiServer({
-  port: 8080,
-  routes: [
-    {
-      path: '/version',
-      methods: 'GET',
-      handler: async (_req, { config }) =>
-        new Response(JSON.stringify({ version: '0.0.2', port: config.port }), {
-          headers: { 'Content-Type': 'application/json' },
-        }),
-    },
-  ],
-});
-
-await server.start();
-```
-
-This makes it easy to plug the screenshot service into other frameworks or servers while keeping the core API minimal.
-
-### Browser Pooling
-
-The service reuses Chromium instances via a configurable pool:
-
-- `BrowserConfig.poolKey` lets you group requests that should share the same pool.
-- `maxPagesPerBrowser` and `maxBrowsersPerConfig` control per-config fan-out.
-- `BrowserConfig.keepAliveMillis` or the global `pool.keepAliveMillis` specify how long idle browsers stay alive.
-- Use `browser.acquireTimeout` or `pool.acquireTimeout` to bound how long a request waits when pools are saturated.
-
-Example:
-
-```ts
-const service = createScreenshotService({
-  args: ['--no-sandbox'],
-  poolKey: 'default',
-  maxPagesPerBrowser: 2,
-  keepAliveMillis: 15000,
-});
-
-await service.capture({
-  url: 'https://example.com',
-  browser: {
-    args: ['--disable-gpu'],
-    poolKey: 'gpu-disabled',
-    acquireTimeout: 5000,
-  },
-});
-```
-
-## Docker & Deployment
-
-Build and run with Docker:
-
-```bash
-docker build -t screenshot-service .
-docker run -p 3000:3000 screenshot-service
-```
-
-Or use docker-compose:
-
-```bash
-docker compose up --build
-```
-
-The provided `Dockerfile` and `docker-compose.yml` include dependency installation and health checks.
-
-## Quality & Testing
-
-```bash
-# Format check
-bun run format:check
-
-# ESLint
+```sh
 bun run lint
-
-# Combined checks
-bun run check
-
-# Test suites
+bun run typecheck
 bun test
+bun run test:mvp:browser
+bun run build
+bun run build:lib
+bun run build:demo
+bun run worker:dry-run
 ```
 
-## Contributing
+The browser acceptance command uses a public GitHub repository and requires network access. See the [MVP spec](docs/CAPTURE_MVP.md) and [verification notes](docs/MVP_ACCEPTANCE.md).
 
-Read `CONTRIBUTING.md` for guidelines on project standards, workflows, and code style.
+To run the Bun app bundle, keep the checkout’s production dependencies installed, change into `dist/app`, and run `bun index.js`. Set `CAPTURE_DATA_DIR` to the absolute path of your existing data directory if you want that instance to use your saved state.
 
-## License
+## Upstream attribution
 
-MIT License © Project contributors
-
-"Project repository: https://github.com/jinzhongjia/screenshot"
+LonoUp Capture is based on [jinzhongjia/screenshot](https://github.com/jinzhongjia/screenshot), release 0.0.5. The package name, upstream library exports, examples, and [Chinese documentation](README.zh-CN.md) retain that attribution. Upstream package metadata declares MIT. No full copyright and license notice was available in the upstream repository at the forked revision. Obtain that notice from upstream before redistribution.

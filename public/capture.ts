@@ -313,7 +313,7 @@ function renderBrands() {
     frame.append(logo);
     row.prepend(frame);
     actions.append(action('editBrand', '✎', () => openBrand(brand)));
-    if (!isDefault)
+    if (!isDefault) {
       actions.append(
         action('useDefault', '✓', async () => {
           settings = await json<Settings>('settings', 'PATCH', { defaultBrandId: brand.id });
@@ -321,6 +321,7 @@ function renderBrands() {
           notice('saved');
         })
       );
+    }
     actions.append(
       action('delete', '×', () =>
         confirmDelete('Brand', async () => {

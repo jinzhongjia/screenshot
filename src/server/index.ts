@@ -61,9 +61,12 @@ function name(value: unknown) {
     typeof value !== 'string' ||
     !value.trim() ||
     value.trim().length > 80 ||
-    /[\u0000-\u001f\u007f]/.test(value)
-  )
+    Array.from(value).some(
+      (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127
+    )
+  ) {
     throw new CaptureError('invalid_name', 400);
+  }
   return value.trim();
 }
 
@@ -180,8 +183,9 @@ async function api(request: Request, path: string) {
   const prefix = '/api/v1/';
   if (!path.startsWith(prefix)) throw new CaptureError('not_found', 404);
   const [resource, id, action, extra] = path.slice(prefix.length).split('/');
-  if (extra !== undefined || (id !== undefined && !isId(id)))
+  if (extra !== undefined || (id !== undefined && !isId(id))) {
     throw new CaptureError('not_found', 404);
+  }
 
   if (resource === 'settings' && !id) {
     if (method === 'GET') return json(store.settings());
@@ -190,8 +194,9 @@ async function api(request: Request, path: string) {
       const current = store.settings();
       const brand =
         input.defaultBrandId === undefined ? current.defaultBrandId : input.defaultBrandId;
-      if (brand !== null && (typeof brand !== 'string' || !isId(brand)))
+      if (brand !== null && (typeof brand !== 'string' || !isId(brand))) {
         throw new CaptureError('invalid_fields', 400);
+      }
       return json(
         store.updateSettings({
           language: choice(input.language, ['en', 'vi'] as const, current.language),

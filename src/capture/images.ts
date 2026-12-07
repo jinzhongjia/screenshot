@@ -35,8 +35,9 @@ export async function normalizeLogo(bytes: Uint8Array) {
       .toBuffer();
     if (logo.length > MAX_UPLOAD) throw new Error('Logo exceeds the normalized size limit');
     const alpha = (await sharp(logo).stats()).channels[3];
-    if (!alpha || alpha.min === 255 || alpha.max === 0)
+    if (!alpha || alpha.min === 255 || alpha.max === 0) {
       throw new Error('Logo requires visible and transparent pixels');
+    }
     return logo;
   } catch {
     throw new CaptureError('invalid_logo', 422);

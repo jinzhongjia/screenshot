@@ -53,8 +53,9 @@ export class CaptureStore {
         const { user_version } = this.db
           .query<{ user_version: number }, []>('PRAGMA user_version')
           .get()!;
-        if (user_version > 1)
+        if (user_version > 1) {
           throw new Error('This data directory requires a newer version of LonoUp Capture');
+        }
         this.db.exec(
           'CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);' +
             'CREATE TABLE IF NOT EXISTS brands (id TEXT PRIMARY KEY, name TEXT NOT NULL, logo TEXT NOT NULL, rules TEXT NOT NULL);' +
@@ -129,8 +130,9 @@ export class CaptureStore {
           asset,
           JSON.stringify(rules),
         ]);
-        if (count === 0 && !this.settings().defaultBrandId)
+        if (count === 0 && !this.settings().defaultBrandId) {
           this.updateSettings({ defaultBrandId: id });
+        }
       })
       .immediate();
     return this.brand(id);

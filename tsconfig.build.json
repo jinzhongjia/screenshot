@@ -5,8 +5,9 @@
     "emitDeclarationOnly": true,
     "declaration": true,
     "declarationMap": false,
-    "outDir": "dist/typings"
+    "rootDir": "src",
+    "outDir": "dist"
   },
-  "include": ["src/**/*"],
+  "include": ["src/index.ts"],
   "exclude": ["test", "dist", "node_modules"]
 }

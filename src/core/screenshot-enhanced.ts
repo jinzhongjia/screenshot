@@ -15,7 +15,7 @@ export class EnhancedScreenshotService extends ScreenshotService {
   private cache: Map<string, { result: ScreenshotResult; timestamp: number }> = new Map();
 
   constructor(config: BrowserConfig = {}) {
-    const defaultArgs = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-web-security'];
+    const defaultArgs = ['--no-sandbox', '--disable-setuid-sandbox'];
     super({
       ...config,
       args: config.args ?? defaultArgs,
