@@ -8,6 +8,8 @@ export const readmeSelectors = [
   '#readme article.markdown-body',
   '[data-testid="readme"] article.markdown-body',
   'article.markdown-body.entry-content',
+  '#readme .plain pre',
+  '.js-snippet-clipboard-copy-unpositioned[data-hpc] > .plain > pre',
 ];
 const MAX_HEIGHT = 10000;
 const MAX_PIXELS = 16_000_000;
@@ -32,7 +34,7 @@ export class CaptureService extends EnhancedScreenshotService {
   constructor() {
     super({
       args: [
-        '--proxy-server=http://127.0.0.1:0',
+        '--proxy-server=http://127.0.0.1:9',
         '--proxy-bypass-list=<-loopback>',
         '--host-resolver-rules=MAP * ~NOTFOUND',
         '--disable-quic',
@@ -83,6 +85,9 @@ export class CaptureService extends EnhancedScreenshotService {
         const error = result.error ?? '';
         if (Object.hasOwn(codes, error)) throw new CaptureError(error, codes[error]!);
         if (/timeout|timed out/i.test(error)) throw new CaptureError('capture_timeout', 504);
+        if (/failed to launch|could not find chrome|browser was not found/i.test(error)) {
+          throw new CaptureError('browser_unavailable', 503);
+        }
         throw new CaptureError('page_unavailable', 422);
       }
       return { ...result, screenshot: result.screenshot, mode, url: url.href, theme };
@@ -131,14 +136,16 @@ export class CaptureService extends EnhancedScreenshotService {
     const session = this.sessions.get(page)!;
     const network = session.network!;
     if (network.error()) throw network.error();
-    if (network.status() >= 400 || network.status() < 200)
+    if (network.status() >= 400 || network.status() < 200) {
       throw new CaptureError('page_unavailable', 422);
+    }
     if (options.github && new URL(page.url()).hostname !== 'github.com') {
       throw new CaptureError('page_unavailable', 422);
     }
 
+    await page.waitForNetworkIdle({ idleTime: 150, timeout: 1800 }).catch(() => undefined);
     const selector = await page.evaluate(
-      async (github, theme, mode, candidates) => {
+      (github, theme, mode, candidates) => {
         if (github) {
           const root = document.documentElement;
           root.setAttribute('data-color-mode', theme);
@@ -164,13 +171,6 @@ export class CaptureService extends EnhancedScreenshotService {
             : undefined;
         if (mode === 'readme' && !element) return null;
         if (element) element.setAttribute('data-lonoup-readme', '');
-        const scope = element ?? document.body;
-        const images = Array.from(scope.querySelectorAll('img')).slice(0, 100);
-        for (const image of images) image.loading = 'eager';
-        await Promise.race([
-          Promise.allSettled([document.fonts.ready, ...images.map((image) => image.decode())]),
-          new Promise((resolve) => setTimeout(resolve, 1800)),
-        ]);
         return element ? '[data-lonoup-readme]' : '';
       },
       options.github,
@@ -180,6 +180,18 @@ export class CaptureService extends EnhancedScreenshotService {
     );
     if (selector === null) throw new CaptureError('readme_missing', 422);
     if (selector) options.selector = selector;
+
+    // Keep the deadline outside the renderer. Chromium can suspend page timers
+    // while JavaScript is disabled, and media decoding can wait on slow hosts.
+    await Promise.race([
+      page.evaluate(async (selection) => {
+        const scope = (selection && document.querySelector(selection)) || document.body;
+        const images = Array.from(scope.querySelectorAll('img')).slice(0, 100);
+        for (const image of images) image.loading = 'eager';
+        await Promise.allSettled([document.fonts.ready, ...images.map((image) => image.decode())]);
+      }, selector),
+      Bun.sleep(1800),
+    ]);
 
     if (options.selector || options.fullPage) {
       const size = await page.evaluate((selector) => {

@@ -1,7 +1,14 @@
-/// <reference types="@cloudflare/workers-types" />
-
+import type {
+  BrowserRun,
+  BrowserRunScreenshotOptions,
+  ExportedHandler,
+  Request,
+  Response as CloudflareResponse,
+} from '@cloudflare/workers-types';
 import { DEVICE_PRESETS, getDevice } from './core/devices';
 import type { DevicePreset, ScreenshotOptions } from './types';
+
+const WorkerResponse = globalThis.Response as unknown as typeof CloudflareResponse;
 
 interface Env {
   BROWSER: BrowserRun;
@@ -63,30 +70,30 @@ class HttpError extends Error {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<CloudflareResponse> {
     const url = new URL(request.url);
 
     if (url.pathname === '/health') {
-      return Response.json({ status: 'healthy', runtime: 'cloudflare-worker' });
+      return WorkerResponse.json({ status: 'healthy', runtime: 'cloudflare-worker' });
     }
 
     if (url.pathname === '/devices') {
-      return Response.json({ success: true, devices: groupDevices() });
+      return WorkerResponse.json({ success: true, devices: groupDevices() });
     }
 
     if (url.pathname === '/screenshot') {
       return handleScreenshot(request, env);
     }
 
-    return new Response('Screenshot Worker: POST /screenshot, GET /health, GET /devices', {
+    return new WorkerResponse('Screenshot Worker: POST /screenshot, GET /health, GET /devices', {
       status: url.pathname === '/' ? 200 : 404,
     });
   },
 } satisfies ExportedHandler<Env>;
 
-async function handleScreenshot(request: Request, env: Env): Promise<Response> {
+async function handleScreenshot(request: Request, env: Env): Promise<CloudflareResponse> {
   if (request.method !== 'POST') {
-    return Response.json({ error: 'Method not allowed' }, { status: 405 });
+    return WorkerResponse.json({ error: 'Method not allowed' }, { status: 405 });
   }
 
   try {
@@ -102,7 +109,7 @@ async function handleScreenshot(request: Request, env: Env): Promise<Response> {
     }
 
     const bytes = new Uint8Array(await screenshot.arrayBuffer());
-    return Response.json({
+    return WorkerResponse.json({
       success: true,
       screenshot: bytesToBase64(bytes),
       metadata: {
@@ -115,7 +122,7 @@ async function handleScreenshot(request: Request, env: Env): Promise<Response> {
   } catch (error) {
     const status = error instanceof HttpError ? error.status : 500;
     const message = error instanceof Error ? error.message : String(error);
-    return Response.json({ error: message }, { status });
+    return WorkerResponse.json({ error: message }, { status });
   }
 }
 

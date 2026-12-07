@@ -26,6 +26,7 @@ export async function controlNetwork(page: Page, lifetime: AbortSignal) {
   let pending = 0;
   let navigationError: CaptureError | undefined;
   let navigationStatus = 0;
+  const dns = new Map<string, Promise<string[]>>();
 
   const handle = async (request: HTTPRequest) => {
     const isMain = request.isNavigationRequest() && request.frame() === page.mainFrame();
@@ -51,7 +52,12 @@ export async function controlNetwork(page: Page, lifetime: AbortSignal) {
       const url = targetUrl(request.url());
       const host = url.hostname.replace(/^\[|\]$/g, '');
       const timeout = AbortSignal.any([lifetime, AbortSignal.timeout(isMain ? 14000 : 5000)]);
-      const addresses = await resolvePublic(host);
+      let resolution = dns.get(host);
+      if (!resolution) {
+        resolution = resolvePublic(host);
+        dns.set(host, resolution);
+      }
+      const addresses = await resolution;
       timeout.throwIfAborted();
 
       // Connect to the validated numeric address. Keep the origin hostname for HTTP and TLS.
@@ -69,6 +75,7 @@ export async function controlNetwork(page: Page, lifetime: AbortSignal) {
             hostname: address,
             port: secure ? 443 : 80,
             ...(secure && !isIP(host) ? { servername: host } : {}),
+            ...(secure ? { rejectUnauthorized: true } : {}),
             path: url.pathname + url.search,
             agent: false,
             signal: timeout,

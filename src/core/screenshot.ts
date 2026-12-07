@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Browser, Page } from 'puppeteer';
 import type {
   ScreenshotOptions,
@@ -16,7 +17,7 @@ import { BrowserPoolManager } from './browser-pool';
 export class ScreenshotService {
   protected config: BrowserConfig;
   protected readonly poolManager: BrowserPoolManager;
-  private currentAcquire: BrowserPoolAcquireResult | null = null;
+  private readonly lease = new AsyncLocalStorage<{ acquired?: BrowserPoolAcquireResult }>();
 
   constructor(
     config: BrowserConfig = {},
@@ -43,7 +44,7 @@ export class ScreenshotService {
 
     while (retries >= 0) {
       try {
-        return await this.captureInternal(options);
+        return await this.lease.run({}, () => this.captureInternal(options));
       } catch (error) {
         lastError = error;
         // If connection error and retries remaining, reset browser and retry
@@ -53,7 +54,6 @@ export class ScreenshotService {
           (error.message.includes('Connection closed') || error.message.includes('Session closed'))
         ) {
           console.warn('Browser connection lost, attempting to reconnect...');
-          await this.invalidateCurrentBrowser(error);
           retries--;
         } else {
           break;
@@ -100,7 +100,10 @@ export class ScreenshotService {
       await this.storeResultInCache(options, result);
       return result;
     } catch (error) {
-      return this.createErrorResult(error);
+      if (error instanceof Error && /Connection closed|Session closed/.test(error.message)) {
+        await this.invalidateCurrentBrowser(error);
+      }
+      throw error;
     } finally {
       if (page) {
         await this.cleanupPage(page);
@@ -120,12 +123,15 @@ export class ScreenshotService {
    * Check if service is ready
    */
   async isReady(): Promise<boolean> {
-    try {
-      await this.getBrowser();
-      return true;
-    } catch {
-      return false;
-    }
+    return this.lease.run({}, async () => {
+      try {
+        return (await this.getBrowser()).connected;
+      } catch {
+        return false;
+      } finally {
+        await this.releaseBrowser();
+      }
+    });
   }
 
   /**
@@ -175,8 +181,10 @@ export class ScreenshotService {
    * Get or create browser instance
    */
   protected async getBrowser(options?: ScreenshotOptions): Promise<Browser> {
-    if (this.currentAcquire) {
-      return this.currentAcquire.browser;
+    const lease = this.lease.getStore();
+    if (!lease) throw new Error('Browser acquisition requires an active capture');
+    if (lease.acquired) {
+      return lease.acquired.browser;
     }
 
     const acquireOptions: BrowserPoolAcquireOptions = {
@@ -190,31 +198,25 @@ export class ScreenshotService {
       acquireOptions.timeout = this.config.acquireTimeout;
     }
 
-    this.currentAcquire = await this.poolManager.acquire(acquireOptions);
+    lease.acquired = await this.poolManager.acquire(acquireOptions);
 
-    return this.currentAcquire.browser;
+    return lease.acquired.browser;
   }
 
   private async releaseBrowser(): Promise<void> {
-    if (!this.currentAcquire) {
-      return;
-    }
-
-    await this.poolManager.release(this.currentAcquire.poolKey, this.currentAcquire.browser);
-    this.currentAcquire = null;
+    const lease = this.lease.getStore();
+    if (!lease?.acquired) return;
+    const { poolKey, browser } = lease.acquired;
+    lease.acquired = undefined;
+    await this.poolManager.release(poolKey, browser);
   }
 
   private async invalidateCurrentBrowser(reason?: unknown): Promise<void> {
-    if (!this.currentAcquire) {
-      return;
-    }
-
-    await this.poolManager.invalidate(
-      this.currentAcquire.poolKey,
-      this.currentAcquire.browser,
-      reason
-    );
-    this.currentAcquire = null;
+    const lease = this.lease.getStore();
+    if (!lease?.acquired) return;
+    const { poolKey, browser } = lease.acquired;
+    lease.acquired = undefined;
+    await this.poolManager.invalidate(poolKey, browser, reason);
   }
 
   private buildBrowserConfig(options?: ScreenshotOptions): BrowserConfig {

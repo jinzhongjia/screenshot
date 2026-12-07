@@ -116,6 +116,10 @@ export const copy: Record<string, [string, string]> = {
     'Another capture is running. Try again in a moment.',
     'Đang chụp ảnh khác. Hãy thử lại sau ít giây.',
   ],
+  browser_unavailable: [
+    'Chromium could not start. Check its installation and sandbox support.',
+    'Không thể khởi động Chromium. Hãy kiểm tra bản cài đặt và hỗ trợ sandbox.',
+  ],
   image_busy: [
     'The image processor is busy. Try again in a moment.',
     'Bộ xử lý ảnh đang bận. Hãy thử lại sau ít giây.',

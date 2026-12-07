@@ -75,7 +75,8 @@ export function repositoryUrl(url: URL): URL | null {
       'trending',
       'users',
     ].includes(owner.toLowerCase())
-  )
+  ) {
     return null;
+  }
   return new URL('https://github.com/' + owner + '/' + repo);
 }

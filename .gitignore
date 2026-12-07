@@ -68,3 +68,4 @@ screenshots/
 example-*.webp
 github-*.png
 google-*.webp/.capture-data/
+*.bun-build

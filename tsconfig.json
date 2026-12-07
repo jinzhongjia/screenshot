@@ -1,4 +1,5 @@
 {
+  "include": ["src/**/*.ts", "public/**/*.ts", "examples/**/*.ts", "test/**/*.ts"],
   "compilerOptions": {
     // Environment setup & latest features
     "lib": ["ESNext", "DOM"],

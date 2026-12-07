@@ -43,7 +43,7 @@ class ScreenshotApiClient {
     });
 
     if (!response.ok) {
-      const error = await response.json();
+      const error = (await response.json()) as { error?: string };
       throw new Error(error.error || `HTTP ${response.status}`);
     }
 
@@ -86,7 +86,7 @@ class ScreenshotApiClient {
   async healthCheck(): Promise<boolean> {
     try {
       const response = await fetch(`${this.baseUrl}/health`);
-      const data = await response.json();
+      const data = (await response.json()) as { status?: string };
       return data.status === 'healthy';
     } catch {
       return false;

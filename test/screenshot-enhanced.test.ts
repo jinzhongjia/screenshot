@@ -121,6 +121,12 @@ describe('EnhancedScreenshotService - Device Emulation', () => {
 
 describe('EnhancedScreenshotService - Selector & Clip', () => {
   let service: EnhancedScreenshotService;
+  const page = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response('<h1>Selector fixture</h1>', { headers: { 'content-type': 'text/html' } }),
+  });
 
   beforeAll(() => {
     service = createEnhancedScreenshotService();
@@ -128,11 +134,12 @@ describe('EnhancedScreenshotService - Selector & Clip', () => {
 
   afterAll(async () => {
     await service.close();
+    await page.stop(true);
   });
 
   test('should capture specific element by selector', async () => {
     const result = await service.capture({
-      url: 'https://example.com',
+      url: page.url.href,
       selector: 'h1',
     });
 
@@ -171,6 +178,12 @@ describe('EnhancedScreenshotService - Selector & Clip', () => {
 
 describe('EnhancedScreenshotService - Page Actions', () => {
   let service: EnhancedScreenshotService;
+  const page = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response('<h1>Page action fixture</h1>', { headers: { 'content-type': 'text/html' } }),
+  });
 
   beforeAll(() => {
     service = createEnhancedScreenshotService();
@@ -178,11 +191,12 @@ describe('EnhancedScreenshotService - Page Actions', () => {
 
   afterAll(async () => {
     await service.close();
+    await page.stop(true);
   });
 
   test('should wait for selector before screenshot', async () => {
     const result = await service.capture({
-      url: 'https://example.com',
+      url: page.url.href,
       actions: {
         waitForSelector: 'h1',
       },

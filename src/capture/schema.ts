@@ -15,8 +15,9 @@ export function fields(value: unknown, keys: readonly string[]): Fields {
 
 export function choice<T extends string>(value: unknown, values: readonly T[], fallback: T): T {
   if (value === undefined) return fallback;
-  if (typeof value !== 'string' || !values.includes(value as T))
+  if (typeof value !== 'string' || !values.includes(value as T)) {
     throw new CaptureError('invalid_fields', 400);
+  }
   return value as T;
 }
 
