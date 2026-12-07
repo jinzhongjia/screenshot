@@ -249,7 +249,11 @@ export class CaptureStore {
   }
 
   saveEdit(id: string, editor: Edit) {
-    this.db.run('UPDATE captures SET editor=? WHERE id=?', [JSON.stringify(editor), id]);
+    const { changes } = this.db.run('UPDATE captures SET editor=? WHERE id=?', [
+      JSON.stringify(editor),
+      id,
+    ]);
+    if (!changes) throw new CaptureError('capture_missing', 404);
   }
 
   deleteCapture(id: string) {

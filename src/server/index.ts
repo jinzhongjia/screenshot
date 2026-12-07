@@ -2,7 +2,13 @@ import homepage from '../../public/demo.html';
 import sharp from 'sharp';
 import { DEVICE_PRESETS, getDevice } from '../core/devices';
 import { CaptureError, modes, themes } from '../capture/input';
-import { MAX_ORIGINAL, MAX_UPLOAD, normalizeLogo, renderImage } from '../capture/images';
+import {
+  cropGeometry,
+  MAX_ORIGINAL,
+  MAX_UPLOAD,
+  normalizeLogo,
+  renderImage,
+} from '../capture/images';
 import {
   choice,
   defaultOverlay,
@@ -107,6 +113,24 @@ async function readNewBrand(request: Request) {
   if (file.size > MAX_UPLOAD) throw new CaptureError('upload_too_large', 413);
   const logo = await imageJob(async () => normalizeLogo(new Uint8Array(await file.arrayBuffer())));
   return store.createBrand(brandName, logo, defaultOverlay);
+}
+
+async function readCaptureEdit(request: Request) {
+  const input = await readJson(request, [
+    'ratio',
+    'zoom',
+    'x',
+    'y',
+    'overlay',
+    'brandId',
+    'format',
+  ]);
+  return edit(
+    input,
+    typeof input.brandId === 'string' && isId(input.brandId)
+      ? store.brand(input.brandId).overlay
+      : defaultOverlay
+  );
 }
 
 async function api(request: Request, path: string) {
@@ -271,29 +295,22 @@ async function api(request: Request, path: string) {
       );
     }
     if (id && !action && method === 'GET') return json(store.capture(id));
+    if (id && !action && method === 'PATCH') {
+      const config = await readCaptureEdit(request);
+      const { width, height } = store.capture(id);
+      cropGeometry(width, height, config);
+      store.saveEdit(id, config);
+      return json(config);
+    }
     if (id && !action && method === 'DELETE') {
       store.deleteCapture(id);
       return deleted();
     }
     if (id && action === 'original' && method === 'GET') return image(store.original(id));
     if (id && (action === 'preview' || action === 'export') && method === 'POST') {
-      const input = await readJson(request, [
-        'ratio',
-        'zoom',
-        'x',
-        'y',
-        'overlay',
-        'brandId',
-        'format',
-      ]);
+      const config = await readCaptureEdit(request);
       const preview = action === 'preview';
       return imageJob(async () => {
-        const config = edit(
-          input,
-          typeof input.brandId === 'string' && isId(input.brandId)
-            ? store.brand(input.brandId).overlay
-            : defaultOverlay
-        );
         const bytes = await renderImage(
           store.original(id),
           config.brandId ? store.logo(config.brandId) : null,

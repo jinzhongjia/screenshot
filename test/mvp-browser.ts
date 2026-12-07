@@ -172,6 +172,13 @@ try {
   assert.ok(downloaded?.length, 'Chromium downloaded a PNG');
   assert.deepEqual(downloaded, expected);
 
+  await page.select('#ratio', '16:9');
+  await page.select('#format', 'jpeg');
+  await page.click('#save-edit');
+  await page.waitForFunction(
+    () => document.querySelector('#edit-save-status')?.textContent === 'Edits saved to History.'
+  );
+
   await page.select('#capture-mode', 'readme');
   await page.select('#capture-theme', 'dark');
   await page.select('#ratio', '4:3');
@@ -212,7 +219,9 @@ try {
   await page.waitForSelector('#history-list article');
   await page.click('#history-list article button');
   await page.waitForFunction(
-    () => document.querySelector<HTMLSelectElement>('#ratio')?.value === '1:1'
+    () =>
+      document.querySelector<HTMLSelectElement>('#ratio')?.value === '16:9' &&
+      document.querySelector<HTMLSelectElement>('#format')?.value === 'jpeg'
   );
   const dark = await capture(page, 'dark');
   assert.equal(dark.editor.ratio, '4:3');

@@ -158,6 +158,7 @@ function readEdit(): Edit {
 }
 
 function applyEdit(value: Edit) {
+  el('edit-save-status').textContent = '';
   fillBrands('editor-brand', value.brandId);
   select('ratio').value = value.ratio;
   select('format').value = value.format;
@@ -422,6 +423,7 @@ input('source-url').addEventListener('input', () => {
   el('fallback').hidden = true;
 });
 editor.addEventListener('input', (event) => {
+  el('edit-save-status').textContent = '';
   if (event.target === select('editor-brand')) {
     applyOverlay(
       'logo',
@@ -442,6 +444,26 @@ el('reset').addEventListener('click', () => {
     brandId: brand?.id ?? null,
     overlay: brand?.overlay ?? defaults,
   });
+});
+el<HTMLButtonElement>('save-edit').addEventListener('click', async (event) => {
+  if (!current) return;
+  const id = current.id;
+  const config = readEdit();
+  const button = event.currentTarget as HTMLButtonElement;
+  const feedback = el('edit-save-status');
+  button.disabled = true;
+  feedback.textContent = '';
+  try {
+    const saved = await json<Edit>('captures/' + id, 'PATCH', config);
+    if (current?.id === id) {
+      current.editor = saved;
+      feedback.textContent = t('editSaved');
+    }
+  } catch (error) {
+    if (current?.id === id) feedback.textContent = t(failure(error));
+  } finally {
+    button.disabled = false;
+  }
 });
 el<HTMLButtonElement>('save-capture-defaults').addEventListener('click', async (event) => {
   const button = event.currentTarget as HTMLButtonElement;
