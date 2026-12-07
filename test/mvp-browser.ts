@@ -197,6 +197,12 @@ try {
     () => document.querySelector<HTMLSelectElement>('#ratio')?.value === '1:1'
   );
   const dark = await capture(page, 'dark');
+  const previewFits = await page.$eval('#preview-image', (image) => {
+    const bounds = image.getBoundingClientRect();
+    const canvas = image.parentElement!.getBoundingClientRect();
+    return bounds.left >= canvas.left && bounds.right <= canvas.right;
+  });
+  assert.ok(previewFits, 'the complete original preview fits on mobile');
   assert.equal(
     dark.editor.brandId,
     light.editor.brandId,

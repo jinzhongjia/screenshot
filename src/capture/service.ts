@@ -13,6 +13,18 @@ export const readmeSelectors = [
 ];
 const MAX_HEIGHT = 10000;
 const MAX_PIXELS = 16_000_000;
+const README_LEFT_MARGIN = 32;
+
+export function readmeClip(bounds: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>) {
+  const x = Math.max(0, Math.floor(bounds.left) - README_LEFT_MARGIN);
+  const y = Math.max(0, Math.floor(bounds.top));
+  return {
+    x,
+    y,
+    width: Math.ceil(bounds.right) - x,
+    height: Math.ceil(bounds.bottom) - y,
+  };
+}
 
 type AppOptions = ScreenshotOptions & {
   mode: Exclude<Mode, 'auto'>;
@@ -179,7 +191,6 @@ export class CaptureService extends EnhancedScreenshotService {
       readmeSelectors
     );
     if (selector === null) throw new CaptureError('readme_missing', 422);
-    if (selector) options.selector = selector;
 
     // Keep the deadline outside the renderer. Chromium can suspend page timers
     // while JavaScript is disabled, and media decoding can wait on slow hosts.
@@ -193,16 +204,26 @@ export class CaptureService extends EnhancedScreenshotService {
       Bun.sleep(1800),
     ]);
 
-    if (options.selector || options.fullPage) {
-      const size = await page.evaluate((selector) => {
-        const element = selector ? document.querySelector(selector)?.getBoundingClientRect() : null;
-        return element
-          ? { width: element.width, height: element.height }
-          : {
-              width: document.documentElement.scrollWidth,
-              height: document.documentElement.scrollHeight,
-            };
-      }, options.selector);
+    if (selector) {
+      const bounds = await page.$eval(selector, (element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          left: rect.left + window.scrollX,
+          right: rect.right + window.scrollX,
+          top: rect.top + window.scrollY,
+          bottom: rect.bottom + window.scrollY,
+        };
+      });
+      options.clip = readmeClip(bounds);
+    }
+
+    if (options.clip || options.fullPage) {
+      const size =
+        options.clip ??
+        (await page.evaluate(() => ({
+          width: document.documentElement.scrollWidth,
+          height: document.documentElement.scrollHeight,
+        })));
       const scale = page.viewport()?.deviceScaleFactor ?? 1;
       if (size.height * scale > MAX_HEIGHT || size.width * size.height * scale ** 2 > MAX_PIXELS) {
         throw new CaptureError('page_too_large', 422);
