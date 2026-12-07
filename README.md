@@ -63,7 +63,7 @@ bun run build:demo
 bun run worker:dry-run
 ```
 
-The browser and Docker acceptance commands use public GitHub repositories and require network access. The Docker command creates a temporary Compose project and removes its test data afterward. See the [MVP spec](docs/CAPTURE_MVP.md) and [verification notes](docs/MVP_ACCEPTANCE.md).
+The browser and Docker acceptance commands use public GitHub repositories and require network access. The Docker command creates a temporary Compose project and removes its test data afterward. If the host explicitly rejects Chromium's sandbox, the command reports the real capture skip and verifies the sandbox error response, export, and storage using a synthetic image. Set `CAPTURE_TEST_REQUIRE_SANDBOX=1` to require real Chromium captures in Docker. See the [MVP spec](docs/CAPTURE_MVP.md) and [verification notes](docs/MVP_ACCEPTANCE.md).
 
 To run the Bun app bundle, keep the checkout’s production dependencies installed, change into `dist/app`, and run `bun index.js`. Set `CAPTURE_DATA_DIR` to the absolute path of your existing data directory if you want that instance to use your saved state.
 
