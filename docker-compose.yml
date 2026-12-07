@@ -2,7 +2,9 @@ services:
   capture:
     build: .
     ports:
-      - '127.0.0.1:3000:3000'
+      - '127.0.0.1:${CAPTURE_PORT:-3000}:${CAPTURE_PORT:-3000}'
+    environment:
+      PORT: '${CAPTURE_PORT:-3000}'
     volumes:
       - capture-data:/app/data
     init: true

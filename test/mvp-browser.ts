@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import puppeteer, { type Page } from 'puppeteer';
+import puppeteer, { type Browser, type Page } from 'puppeteer';
 import sharp from 'sharp';
 
 const dir = mkdtempSync(join(tmpdir(), 'lonoup-browser-'));
@@ -88,8 +88,9 @@ async function capture(page: Page, theme: string) {
 }
 
 let server = start();
-const browser = await puppeteer.launch({ args: [] });
+let browser: Browser | undefined;
 try {
+  browser = await puppeteer.launch({ args: [] });
   const page = await browser.newPage();
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => {
@@ -236,8 +237,11 @@ try {
     'Browser acceptance passed: real GitHub themes, brand reuse after restart, crop and download parity, history, mobile, localization, request boundary.'
   );
 } finally {
-  await browser.close();
-  server.kill();
-  await server.exited;
-  rmSync(dir, { recursive: true, force: true });
+  try {
+    await browser?.close();
+  } finally {
+    server.kill();
+    await server.exited;
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
