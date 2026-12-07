@@ -88,10 +88,7 @@ export class ScreenshotService {
 
       await this.beforeNavigate(page, options);
 
-      await page.goto(options.url, {
-        waitUntil: this.getWaitUntil(options),
-        timeout,
-      });
+      await this.navigate(page, options);
 
       await this.afterNavigate(page, options);
 
@@ -260,6 +257,13 @@ export class ScreenshotService {
    */
   protected async beforeNavigate(_page: Page, _options: ScreenshotOptions): Promise<void> {
     return;
+  }
+
+  protected async navigate(page: Page, options: ScreenshotOptions): Promise<void> {
+    await page.goto(options.url, {
+      waitUntil: this.getWaitUntil(options),
+      timeout: this.getTimeout(options),
+    });
   }
 
   /**

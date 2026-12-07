@@ -58,7 +58,9 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "puppeteer": "^24.43.1"
+    "ipaddr.js": "^2.5.0",
+    "puppeteer": "^24.43.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260621.1",
