@@ -53,7 +53,8 @@ test('browser request guard blocks private redirects and subresources before tra
     setBypassServiceWorker: () => Promise.resolve(),
     setRequestInterception: () => Promise.resolve(),
   } as unknown as Page;
-  const guard = await controlNetwork(page, new AbortController().signal);
+  const lifetime = new AbortController();
+  const guard = await controlNetwork(page, lifetime.signal);
   async function blocked(url: string, main: boolean, redirected = false) {
     const outcome = Promise.withResolvers<string>();
     handle({
@@ -77,6 +78,9 @@ test('browser request guard blocks private redirects and subresources before tra
   expect(guard.error()?.code).toBe('blocked_target');
   await blocked('http://169.254.169.254/', false);
   await blocked('http://[::1]/', false);
+  lifetime.abort();
+  await blocked('http://8.8.8.8/', true);
+  expect(guard.error()?.code).toBe('capture_timeout');
 });
 
 async function fixtureLogo() {

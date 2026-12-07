@@ -51,7 +51,7 @@ export async function controlNetwork(page: Page, lifetime: AbortSignal) {
     try {
       const url = targetUrl(request.url());
       const host = url.hostname.replace(/^\[|\]$/g, '');
-      const timeout = AbortSignal.any([lifetime, AbortSignal.timeout(isMain ? 14000 : 5000)]);
+      const timeout = AbortSignal.any([lifetime, AbortSignal.timeout(isMain ? 18000 : 5000)]);
       let resolution = dns.get(host);
       if (!resolution) {
         resolution = resolvePublic(host);
