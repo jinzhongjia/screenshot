@@ -38,15 +38,16 @@ Default localhost, no public deployment until authentication and hardened networ
 4. Responsive editor, preview parity, i18n and UX.
 5. Acceptance, resource/security testing and documentation; defer public deployment if blockers remain.
 
-## Acceptance checklist (all pending)
-- Existing capture tests and library build pass or regressions documented.
-- Real public GitHub README screenshot correctly isolated in both themes; overview fallback explicit.
-- Upload transparent logo once, reload/restart, reuse on multiple captures without reupload.
-- Logo position, scale, opacity, crop and final dimensions match preview; PNG/JPEG/WebP valid.
-- History survives restart, delete cleans owned assets safely.
-- Invalid URLs, private redirects/subresources, oversized uploads and timeouts rejected; resource cleanup verified.
-- Windows/Bun and Docker instructions tested where available; report actual commands/results and environment blockers.
-- No automatic merge to main.
+## MVP acceptance
+
+- [x] Existing capture tests and library build pass, with regressions and the pre-existing skipped test documented.
+- [x] Real public GitHub README is isolated in both themes, with an explicit overview fallback.
+- [x] A transparent logo uploaded once can be reused after restarting the app.
+- [x] Logo adjustments and crop match the downloaded PNG preview. PNG, JPEG, and WebP exports are valid.
+- [x] History survives restart and deletion removes owned assets.
+- [x] Tests cover invalid URLs, private redirects and subresources, oversized uploads, timeouts, and cleanup.
+- [x] Windows Chromium and sandboxed Docker Compose runs passed. See [verification notes](MVP_ACCEPTANCE.md) for commands, results, and CI host limitations.
+- [x] The owner merged changes to `main` after review.
 
 ## Git workflow
 Start from latest main after spec review. Work per task branch, consolidate into mvp/capture, open final PR into main for owner manual review. Do not force push or merge main automatically. Keep changes minimal, preserve upstream license/attribution, document deviations. Run commands autonomously within permitted workspace; no routine confirmation requests. 
